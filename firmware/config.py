@@ -28,6 +28,7 @@ UMBRAL_LUZ = 2000           # valor del ADC (0-4095) que separa "oscuro" de "cla
 HISTERESIS_LUZ = 150        # margen para evitar parpadeos cerca del umbral
 OSCURO_ES_VALOR_ALTO = True # True: oscuridad = valor ADC alto | False: oscuridad = valor ADC bajo
 DEPURAR_LDR = False         # True: imprime el valor del LDR cada segundo (para calibrar el umbral)
+DEBUG_SENSORES = False      # True: imprime por consola serial los valores CRUDOS de cada vuelta (calibración; nunca se publica por MQTT)
 PAUSA_CICLO_MS = 100        # pausa entre cada revisión de los sensores
 ARCHIVO_CSV = "historial.csv"   # archivo donde se guarda el historial (solo ESP32 real)
 MAX_HISTORIAL = 50              # eventos que se conservan en memoria RAM

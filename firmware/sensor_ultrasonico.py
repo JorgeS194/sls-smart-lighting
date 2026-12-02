@@ -32,7 +32,17 @@ _filtro = filtros.FiltroDistancia(config.US_VENTANA, config.US_MIN_VALIDAS,
                                   config.US_MIN_CM, config.US_MAX_CM)
 
 
+_ultima_cruda = None   # última medición sin filtrar (solo para DEBUG_SENSORES)
+
+
 def medir_filtrado_cm():
     """UNA medición nueva por llamada (no bloquea). Devuelve la distancia filtrada
     en cm, o None si no hay suficientes lecturas válidas."""
-    return _filtro.agregar(medir_cm())
+    global _ultima_cruda
+    _ultima_cruda = medir_cm()
+    return _filtro.agregar(_ultima_cruda)
+
+
+def ultima_cruda_cm():
+    """Medición cruda usada en la última llamada a medir_filtrado_cm() (o None)."""
+    return _ultima_cruda

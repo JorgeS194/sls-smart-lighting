@@ -84,7 +84,14 @@ while True:
     red.muestrear(pir, valor_ldr, distancia, zonas.sala["luz"],
                   zonas.hab1["luz"], zonas.hab2["luz"], modos, ordenes)
 
-    # Ayuda de calibración (opcional)
+    # Ayuda de calibración (opcional): valores CRUDOS por consola serial, nunca por MQTT
+    if config.DEBUG_SENSORES:
+        cruda = sensor_ultrasonico.ultima_cruda_cm()
+        print("[DEBUG] crudo: pir={} distancia_cm={} ldr_adc={}".format(
+            int(sensor_pir.hay_movimiento()),
+            "sin eco" if cruda is None else "{:.1f}".format(cruda), valor_ldr))
+
+    # Ayuda de calibración del LDR (opcional)
     if config.DEPURAR_LDR and time.ticks_diff(time.ticks_ms(), ultimo_debug) >= 1000:
         print("[DEBUG] LDR = {}".format(valor_ldr))
         ultimo_debug = time.ticks_ms()

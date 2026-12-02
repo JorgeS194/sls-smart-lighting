@@ -223,5 +223,30 @@ class PruebasCadenaHabitacion1(unittest.TestCase):
                 eventos = contar_eventos_confirmados(self.cuarto_vacio(semilla))
                 self.assertEqual(eventos.count("LUZ_ENCENDIDA"), 0)
 
+class PruebasDebugSensores(unittest.TestCase):
+    """DEBUG_SENSORES imprime los valores crudos por consola; apagado no imprime nada."""
+
+    def correr_main(self, debug):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import prueba_main
+        fuente = (FIRMWARE / "main.py").read_text(encoding="utf-8")
+        prefijo = "import config\nconfig.DEBUG_SENSORES = {}\n".format(debug)
+        salida, _ = prueba_main.ejecutar(prefijo + fuente, "main_debug.py")
+        return [l for l in salida.splitlines() if l.startswith("[DEBUG] crudo:")]
+
+    def test_apagado_por_defecto(self):
+        self.assertEqual(self.correr_main(False), [])
+
+    def test_encendido_imprime_los_crudos_de_cada_vuelta(self):
+        lineas = self.correr_main(True)
+        import prueba_main
+        # Una por vuelta: prueba_main corta en CICLOS pausas y la primera es la del arranque (60 ms).
+        self.assertEqual(len(lineas), prueba_main.CICLOS - 1)
+        self.assertIn("distancia_cm=sin eco", lineas[0])
+        self.assertTrue(any("distancia_cm=50.0" in l for l in lineas))
+        self.assertTrue(any("pir=1" in l for l in lineas))
+        self.assertTrue(any("ldr_adc=3000" in l for l in lineas))
+
+
 if __name__ == "__main__":
     unittest.main()
