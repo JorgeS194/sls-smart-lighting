@@ -9,6 +9,15 @@ python tests/prueba_main.py
 
 No sustituye la prueba en Wokwi: sirve para detectar regresiones rápido después de tocar el firmware.
 
+## test_firmware_filtros.py
+Pruebas de `firmware/filtros.py` sin hardware: mediana, filtro de distancia,
+confirmación de N vueltas, la cadena completa de la Habitación 1 (eco falso,
+eco perdido, < 2 cm, > 400 cm, escenarios ruidosos) y `DEBUG_SENSORES`.
+
+```bash
+python -m unittest tests.test_firmware_filtros -v
+```
+
 ## Convención
 - Un archivo por área: `test_firmware_*.py`, `test_backend_*.py`.
 - Cada prueba indica el requerimiento que verifica (RF-xx / RNF-xx) para alimentar la tabla de verificación del informe final.

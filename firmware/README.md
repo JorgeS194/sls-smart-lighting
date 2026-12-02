@@ -12,6 +12,7 @@ Código MicroPython del ESP32. **Esta carpeta es plana a propósito**: Wokwi web
 | `config.py` | `ENTORNO` ("wokwi" / "real"), pines, umbrales, tiempos, tópicos MQTT |
 | `secrets_example.py` | Plantilla de credenciales. El `secrets.py` real **no se sube** |
 | `logica.py` | Clasificación, histéresis y decisiones que actualizan el estado (sin `machine`) |
+| `filtros.py` | Filtros puros de lecturas: mediana del HC-SR04 y confirmación de N vueltas (sin `machine`) |
 | `zonas.py` | Estado de Sala, Habitación 1 y Habitación 2 |
 | `controlador.py` | Ejecuta eventos: LEDs, consola e historial |
 | `historial.py` | Registro en RAM y CSV opcional para placa real |
@@ -27,6 +28,47 @@ Regla: después de **cada** corte de módulo se prueba en Wokwi que el comportam
 
 `red.py` y `mensajes.py` ya están implementados; la comunicación está desactivada
 por defecto. `actuador_ventilador.py` sigue previsto para la Etapa 3.
+
+## Procesamiento local de sensores
+
+El ESP32 limpia las lecturas **antes** de decidir y publicar. La base del filtrado
+(`filtros.py`, mediana del HC-SR04 y calentamiento del PIR) es de Jorge Sarmiento.
+
+> **Wokwi:** agrega `filtros.py` al proyecto: en el editor, menú junto a las pestañas
+> de archivos → *New file...*, nómbralo `filtros.py` y pega su contenido (al mismo nivel
+> que `main.py`). Sin ese archivo, `sensor_ultrasonico.py` no puede importarlo y la
+> simulación se detiene con `ImportError`.
+
+### HC-SR04 (Habitación 1)
+Cadena de cada vuelta: lectura cruda → rango válido → mediana móvil → confirmación.
+
+| Constante (`config.py`) | Valor | Qué hace |
+|---|---|---|
+| `US_MIN_CM` / `US_MAX_CM` | 2 / 400 | Fuera de ese rango, o sin eco, la lectura es inválida y no vota |
+| `US_VENTANA` | 5 | Mediana de las últimas 5 lecturas (una por vuelta; no bloquea el ciclo) |
+| `US_MIN_VALIDAS` | 2 | Con menos lecturas válidas en la ventana, el resultado es "sin lectura" |
+| `US_CONFIRMACIONES` | 3 | La presencia cambia solo tras 3 vueltas seguidas que piden lo mismo |
+
+Los mismos valores rigen en Wokwi y en la placa real. En Wokwi, con valores limpios,
+solo se nota una demora menor de 1 s; un eco falso o perdido aislado ya no cambia
+el estado, y una lectura menor de 2 cm nunca cuenta como presencia.
+
+### PIR (Sala)
+`PIR_CALENTAMIENTO_S` (30 s en la placa real, 0 en Wokwi): durante ese tiempo tras
+arrancar se ignoran las interrupciones y el nivel del PIR.
+
+### Telemetría: valores filtrados
+Los campos de `lecturas` en la telemetría no cambian de nombre ni de tipo, pero
+publican el valor que se usó para decidir:
+- `distancia_cm`: la **mediana filtrada**; `null` si no hay lectura válida.
+- `pir`: el nivel del PIR después del calentamiento (0 mientras calienta).
+- `ldr_adc`: sigue siendo el **promedio de 8 lecturas** del sensor, sin otro filtro,
+  porque hace falta para calibrar.
+
+### Calibración: `DEBUG_SENSORES`
+Con `DEBUG_SENSORES = True` (por defecto `False`) cada vuelta imprime por la consola
+serial los valores **crudos**:
+`[DEBUG] crudo: pir=0 distancia_cm=81.0 ldr_adc=1234`. Nunca se publican por MQTT.
 
 ## WiFi, MQTT y JSON (Etapa 3)
 
