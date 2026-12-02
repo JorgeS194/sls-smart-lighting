@@ -2,6 +2,8 @@
 # NO importa machine ni toca hardware: se prueba en la PC igual que logica.py.
 # Los sensores (sensor_*.py) lo usan para entregar un dato ya limpio.
 
+import time
+
 
 def mediana(valores):
     """Mediana de una lista NO vacía. (MicroPython no trae el módulo statistics.)"""
@@ -65,3 +67,25 @@ class Confirmacion:
                 self.estado = candidato
                 self._seguidas = 0
         return self.estado
+
+
+class ConfirmacionNivel:
+    """Señal digital que solo se acepta tras 'minimo_ms' seguidos en alto (PIR).
+
+    Un disparo falso del PIR real es un pulso corto; una persona mantiene la salida
+    en alto varios segundos. Si el nivel baja, el conteo vuelve a empezar.
+    Con minimo_ms = 0 devuelve el nivel tal cual (comportamiento sin confirmación).
+    """
+
+    def __init__(self, minimo_ms):
+        self.minimo_ms = minimo_ms
+        self._desde = None   # ticks_ms en que el nivel pasó a alto
+
+    def actualizar(self, nivel, ahora):
+        """Recibe el nivel de esta vuelta y el tiempo actual; devuelve el nivel confirmado."""
+        if not nivel:
+            self._desde = None
+            return False
+        if self._desde is None:
+            self._desde = ahora
+        return time.ticks_diff(ahora, self._desde) >= self.minimo_ms

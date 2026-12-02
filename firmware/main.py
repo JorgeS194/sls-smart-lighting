@@ -47,6 +47,9 @@ red.iniciar()  # WiFi/MQTT en otro hilo; no espera la conexión para leer sensor
 
 # Habitación 1: la presencia solo cambia tras US_CONFIRMACIONES vueltas seguidas que coinciden.
 confirmacion_hab1 = filtros.Confirmacion(config.US_CONFIRMACIONES)
+# Sala: el nivel del PIR solo cuenta si sigue en alto PIR_CONFIRMAR_MS (0 = sin confirmación).
+confirmacion_pir = filtros.ConfirmacionNivel(config.PIR_CONFIRMAR_MS)
+pir_listo = not config.PIR_CALENTAMIENTO_S   # para avisar UNA vez cuando termina el calentamiento
 
 # ==================== CICLO PRINCIPAL ====================
 zonas_orden = {"SALA": zonas.sala, "HABITACION_1": zonas.hab1, "HABITACION_2": zonas.hab2}
@@ -62,14 +65,20 @@ while True:
         print("[SALA] Interrupcion de hardware del PIR (IRQ #{})".format(sensor_pir.contador()))
         historial.registrar_evento("SALA", "IRQ_PIR", sensor_pir.contador())
         red.encolar("SALA", "IRQ_PIR", sensor_pir.contador(), zonas.sala["luz"])
-    pir = sensor_pir.hay_movimiento() and not calentando
+    if not calentando and not pir_listo:
+        print("[SALA] PIR listo")
+        pir_listo = True
+    pir = confirmacion_pir.actualizar(sensor_pir.hay_movimiento() and not calentando, time.ticks_ms())
     ordenes = {}
     orden = red.tomar_orden()
     while orden is not None:
         controlador.aplicar_orden(zonas_orden[orden["zona"]], orden)
         ordenes[orden["zona"]] = orden["id"]
         orden = red.tomar_orden()
-    controlador.procesar_presencia(zonas.sala, hubo_irq or pir)
+    # Sin confirmación, una interrupción cuenta aunque el nivel ya haya bajado (pulso corto);
+    # con confirmación, solo cuenta el nivel sostenido.
+    irq_cuenta = hubo_irq and config.PIR_CONFIRMAR_MS == 0
+    controlador.procesar_presencia(zonas.sala, irq_cuenta or pir)
 
     # Habitación 1: HC-SR04
     distancia = sensor_ultrasonico.medir_filtrado_cm()
