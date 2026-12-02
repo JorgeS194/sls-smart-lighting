@@ -24,9 +24,9 @@ RED_MAX_PENDIENTES = 50
 # ==================== CONFIGURACIÓN (puedes modificarla) ====================
 TIEMPO_APAGADO = 5          # segundos que la luz sigue encendida tras perder la presencia (Sala y Habitación 1)
 DISTANCIA_PRESENCIA = 100   # cm: si el HC-SR04 mide menos que esto, hay presencia
-UMBRAL_LUZ = 2000           # valor del ADC (0-4095) que separa "oscuro" de "claro"
-HISTERESIS_LUZ = 150        # margen para evitar parpadeos cerca del umbral
-OSCURO_ES_VALOR_ALTO = True # True: oscuridad = valor ADC alto | False: oscuridad = valor ADC bajo
+UMBRAL_LUZ = 2000           # valor del ADC (0-4095) que separa "oscuro" de "claro" (PENDIENTE DE CALIBRAR)
+HISTERESIS_LUZ = 150        # margen para evitar parpadeos cerca del umbral (PENDIENTE DE CALIBRAR)
+OSCURO_ES_VALOR_ALTO = True # True: oscuridad = valor ADC alto | False: oscuridad = valor ADC bajo (depende del módulo: PENDIENTE DE CALIBRAR)
 DEPURAR_LDR = False         # True: imprime el valor del LDR cada segundo (para calibrar el umbral)
 DEBUG_SENSORES = False      # True: imprime por consola serial los valores CRUDOS de cada vuelta (calibración; nunca se publica por MQTT)
 PAUSA_CICLO_MS = 100        # pausa entre cada revisión de los sensores
@@ -44,6 +44,10 @@ US_MAX_CM = 400                      # ni por encima de 4 m (mismo rango que val
 US_CONFIRMACIONES = 3                # vueltas seguidas que deben coincidir para cambiar la presencia
 PIR_CALENTAMIENTO_S = 30 if REAL else 0   # el PIR real da disparos falsos al encender
 PIR_CONFIRMAR_MS = 300 if REAL else 0     # ms que la salida del PIR debe seguir en alto para contar (0 = sin confirmación)
+# LDR (Habitación 2). PENDIENTE DE CALIBRAR con el módulo real: UMBRAL_LUZ, HISTERESIS_LUZ,
+# OSCURO_ES_VALOR_ALTO y LDR_APORTE_LED (medirlos con DEBUG_SENSORES = True).
+LDR_CONFIRMAR_MS = 3000 if REAL else 1000  # ms que la nueva clase (oscuro/claro) debe mantenerse: una sombra breve no cambia nada
+LDR_APORTE_LED = 0                          # cuentas de ADC de luz que el propio LED azul agrega al LDR (0 = sin compensar)
 
 # ==================== PINES (según tu circuito) ====================
 PIN_PIR = 13            # Sala: salida del PIR

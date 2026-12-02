@@ -89,3 +89,29 @@ class ConfirmacionNivel:
         if self._desde is None:
             self._desde = ahora
         return time.ticks_diff(ahora, self._desde) >= self.minimo_ms
+
+
+class ConfirmacionTiempo:
+    """Estado (True/False) que solo cambia si el candidato distinto se mantiene
+    'minimo_ms' seguidos (LDR: una sombra breve no alcanza a cambiar el estado).
+
+    Si el candidato vuelve a coincidir con el estado antes de cumplirse el tiempo,
+    la espera se reinicia. Con minimo_ms = 0 cambia en la misma vuelta.
+    """
+
+    def __init__(self, minimo_ms, inicial=False):
+        self.minimo_ms = minimo_ms
+        self.estado = inicial
+        self._desde = None   # ticks_ms en que el candidato empezó a ser distinto
+
+    def actualizar(self, candidato, ahora):
+        """Recibe la clasificación de esta vuelta y el tiempo actual; devuelve el estado."""
+        if candidato == self.estado:
+            self._desde = None
+            return self.estado
+        if self._desde is None:
+            self._desde = ahora
+        if time.ticks_diff(ahora, self._desde) >= self.minimo_ms:
+            self.estado = candidato
+            self._desde = None
+        return self.estado
