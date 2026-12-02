@@ -48,15 +48,20 @@ def descomentar_csv(fuente):
     return "\n".join(salida) + "\n"
 
 
-def ejecutar(fuente, etiqueta, csv=False, preparar_red=None, distancia_cm=None, ciclos=CICLOS):
+def ejecutar(fuente, etiqueta, csv=False, preparar_red=None, distancia_cm=None, ciclos=CICLOS,
+             pir=None):
     """distancia_cm: función opcional (ciclo -> cm o None) que reemplaza el escenario
-    del HC-SR04; ciclos: cuántas pausas del ciclo principal se simulan.
+    del HC-SR04; ciclos: cuántas pausas del ciclo principal se simulan;
+    pir: función opcional (ciclo -> 0/1) que reemplaza el nivel del PIR y dispara
+    la interrupción en cada flanco de subida (sin las dos IRQ fijas del escenario).
     En ns["_leds"] queda el byte del 74HC595 después de cada pausa."""
     estado = {"ciclo": 0, "ms": 0, "pines": {}, "log": [], "leds": []}
     servicio_red = None
 
     # ---- escenario (depende del ciclo) ----
     def pir_nivel():
+        if pir is not None:
+            return pir(estado["ciclo"])
         return 1 if 10 <= estado["ciclo"] < 20 else 0       # nivel alto 10-19
 
     def distancia():
@@ -111,11 +116,16 @@ def ejecutar(fuente, etiqueta, csv=False, preparar_red=None, distancia_cm=None, 
     def sleep_ms(ms):
         estado["ms"] += ms
         estado["ciclo"] += 1
-        # pulso corto del PIR: la interrupcion ocurre pero el nivel ya bajo
-        if estado["ciclo"] == 40:
-            estado["pines"][13].handler(estado["pines"][13])
-        if estado["ciclo"] == 10:
-            estado["pines"][13].handler(estado["pines"][13])
+        if pir is not None:
+            # escenario propio: interrupción en cada flanco de subida del PIR
+            if pir(estado["ciclo"]) and not pir(estado["ciclo"] - 1):
+                estado["pines"][13].handler(estado["pines"][13])
+        else:
+            # pulso corto del PIR: la interrupcion ocurre pero el nivel ya bajo
+            if estado["ciclo"] == 40:
+                estado["pines"][13].handler(estado["pines"][13])
+            if estado["ciclo"] == 10:
+                estado["pines"][13].handler(estado["pines"][13])
         if servicio_red is not None:
             servicio_red.paso()
         leds = sys.modules.get("actuador_leds")
