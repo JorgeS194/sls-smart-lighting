@@ -50,6 +50,16 @@ confirmacion_hab1 = filtros.Confirmacion(config.US_CONFIRMACIONES)
 # Sala: el nivel del PIR solo cuenta si sigue en alto PIR_CONFIRMAR_MS (0 = sin confirmación).
 confirmacion_pir = filtros.ConfirmacionNivel(config.PIR_CONFIRMAR_MS)
 pir_listo = not config.PIR_CALENTAMIENTO_S   # para avisar UNA vez cuando termina el calentamiento
+irq_pendiente = False   # con confirmación: interrupción que espera a que el pulso se confirme
+pir_descartados = 0     # pulsos no confirmados: solo se cuentan aquí (no van al historial ni a MQTT)
+
+
+def registrar_irq_pir():
+    """Consola, historial y MQTT de una interrupción del PIR que cuenta."""
+    print("[SALA] Interrupcion de hardware del PIR (IRQ #{})".format(sensor_pir.contador()))
+    historial.registrar_evento("SALA", "IRQ_PIR", sensor_pir.contador())
+    red.encolar("SALA", "IRQ_PIR", sensor_pir.contador(), zonas.sala["luz"])
+
 
 # ==================== CICLO PRINCIPAL ====================
 zonas_orden = {"SALA": zonas.sala, "HABITACION_1": zonas.hab1, "HABITACION_2": zonas.hab2}
@@ -61,14 +71,23 @@ while True:
         hubo_irq = False
     else:
         hubo_irq = sensor_pir.hubo_interrupcion()   # True una sola vez por interrupción
-    if hubo_irq:
-        print("[SALA] Interrupcion de hardware del PIR (IRQ #{})".format(sensor_pir.contador()))
-        historial.registrar_evento("SALA", "IRQ_PIR", sensor_pir.contador())
-        red.encolar("SALA", "IRQ_PIR", sensor_pir.contador(), zonas.sala["luz"])
     if not calentando and not pir_listo:
         print("[SALA] PIR listo")
         pir_listo = True
-    pir = confirmacion_pir.actualizar(sensor_pir.hay_movimiento() and not calentando, time.ticks_ms())
+    nivel_pir = sensor_pir.hay_movimiento() and not calentando
+    pir = confirmacion_pir.actualizar(nivel_pir, time.ticks_ms())
+    if hubo_irq and config.PIR_CONFIRMAR_MS == 0:
+        registrar_irq_pir()        # sin confirmación: cada interrupción se registra, como antes
+    elif hubo_irq:
+        irq_pendiente = True       # con confirmación: se registra solo si el pulso se confirma
+    if irq_pendiente and pir:
+        irq_pendiente = False
+        registrar_irq_pir()
+    elif irq_pendiente and not nivel_pir:
+        irq_pendiente = False      # pulso no confirmado: solo se cuenta localmente
+        pir_descartados += 1
+        if config.DEBUG_SENSORES:
+            print("[DEBUG] PIR: pulso no confirmado descartado (total {})".format(pir_descartados))
     ordenes = {}
     orden = red.tomar_orden()
     while orden is not None:
