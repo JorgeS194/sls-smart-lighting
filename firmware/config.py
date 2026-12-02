@@ -33,10 +33,11 @@ ARCHIVO_CSV = "historial.csv"   # archivo donde se guarda el historial (solo ESP
 MAX_HISTORIAL = 50              # eventos que se conservan en memoria RAM
 
 # ==================== FILTRADO DE SENSORES (el hardware real es ruidoso) ====================
-# En Wokwi los valores son limpios: ventana 1 = lectura cruda = comportamiento idéntico al anterior.
+# El filtro del HC-SR04 está activo también en Wokwi, para probar en la simulación lo mismo
+# que correrá en la placa (con valores limpios solo agrega una demora de menos de 1 s).
 REAL = ENTORNO == "real"
-US_VENTANA = 5 if REAL else 1        # lecturas del HC-SR04 que se combinan (mediana)
-US_MIN_VALIDAS = 2 if REAL else 1    # mínimo de lecturas buenas en la ventana; si no, None
+US_VENTANA = 5                       # lecturas del HC-SR04 que se combinan (mediana)
+US_MIN_VALIDAS = 2                   # mínimo de lecturas buenas en la ventana; si no, None
 US_MIN_CM = 2                        # el HC-SR04 no mide bien por debajo de 2 cm
 US_MAX_CM = 400                      # ni por encima de 4 m (mismo rango que valida el backend)
 US_CONFIRMACIONES = 3                # vueltas seguidas que deben coincidir para cambiar la presencia
