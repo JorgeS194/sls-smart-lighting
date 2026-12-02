@@ -62,8 +62,10 @@ el estado, y una lectura menor de 2 cm nunca cuenta como presencia.
 
 - Con `PIR_CONFIRMAR_MS = 0` el PIR funciona como antes: una interrupción cuenta como
   presencia aunque el nivel ya haya bajado.
-- Con confirmación, la interrupción se sigue registrando como `IRQ_PIR` (sirve para
-  diagnosticar), pero solo el nivel sostenido cuenta como presencia.
+- Con confirmación, la interrupción solo se registra como `IRQ_PIR` (consola, historial
+  y MQTT) cuando el pulso se confirma. Los pulsos no confirmados no van al historial ni
+  a MQTT: solo se cuentan en el ESP32 y, con `DEBUG_SENSORES = True`, se imprimen como
+  `[DEBUG] PIR: pulso no confirmado descartado (total N)`.
 - Los valores se eligen solos según `ENTORNO`. Para ver los filtros en Wokwi se
   pueden cambiar a mano en `config.py` (por ejemplo, 10 s y 300 ms): el PIR de Wokwi
   mantiene la salida en alto varios segundos, así que la confirmación no le estorba.
