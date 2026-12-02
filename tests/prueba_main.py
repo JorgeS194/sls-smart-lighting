@@ -48,8 +48,11 @@ def descomentar_csv(fuente):
     return "\n".join(salida) + "\n"
 
 
-def ejecutar(fuente, etiqueta, csv=False, preparar_red=None):
-    estado = {"ciclo": 0, "ms": 0, "pines": {}, "log": []}
+def ejecutar(fuente, etiqueta, csv=False, preparar_red=None, distancia_cm=None, ciclos=CICLOS):
+    """distancia_cm: función opcional (ciclo -> cm o None) que reemplaza el escenario
+    del HC-SR04; ciclos: cuántas pausas del ciclo principal se simulan.
+    En ns["_leds"] queda el byte del 74HC595 después de cada pausa."""
+    estado = {"ciclo": 0, "ms": 0, "pines": {}, "log": [], "leds": []}
     servicio_red = None
 
     # ---- escenario (depende del ciclo) ----
@@ -57,6 +60,8 @@ def ejecutar(fuente, etiqueta, csv=False, preparar_red=None):
         return 1 if 10 <= estado["ciclo"] < 20 else 0       # nivel alto 10-19
 
     def distancia():
+        if distancia_cm is not None:
+            return distancia_cm(estado["ciclo"])
         return 50.0 if 20 <= estado["ciclo"] < 60 else None  # sin eco fuera
 
     def ldr_valor():
@@ -113,7 +118,9 @@ def ejecutar(fuente, etiqueta, csv=False, preparar_red=None):
             estado["pines"][13].handler(estado["pines"][13])
         if servicio_red is not None:
             servicio_red.paso()
-        if estado["ciclo"] >= CICLOS:
+        leds = sys.modules.get("actuador_leds")
+        estado["leds"].append(getattr(leds, "_estado", 0))
+        if estado["ciclo"] >= ciclos:
             raise FinPrueba()
 
     reloj.sleep_ms = sleep_ms
@@ -138,6 +145,7 @@ def ejecutar(fuente, etiqueta, csv=False, preparar_red=None):
             exec(compile(fuente, etiqueta, "exec"), ns)
         except FinPrueba:
             pass
+    ns["_leds"] = estado["leds"]
     return buf.getvalue(), ns
 
 
