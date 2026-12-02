@@ -12,7 +12,7 @@ Código MicroPython del ESP32. **Esta carpeta es plana a propósito**: Wokwi web
 | `config.py` | `ENTORNO` ("wokwi" / "real"), pines, umbrales, tiempos, tópicos MQTT |
 | `secrets_example.py` | Plantilla de credenciales. El `secrets.py` real **no se sube** |
 | `logica.py` | Clasificación, histéresis y decisiones que actualizan el estado (sin `machine`) |
-| `filtros.py` | Filtros puros de lecturas: mediana del HC-SR04 y confirmación de N vueltas (sin `machine`) |
+| `filtros.py` | Filtros puros de lecturas: mediana del HC-SR04, confirmación de N vueltas y confirmación de nivel del PIR (sin `machine`) |
 | `zonas.py` | Estado de Sala, Habitación 1 y Habitación 2 |
 | `controlador.py` | Ejecuta eventos: LEDs, consola e historial |
 | `historial.py` | Registro en RAM y CSV opcional para placa real |
@@ -54,14 +54,25 @@ solo se nota una demora menor de 1 s; un eco falso o perdido aislado ya no cambi
 el estado, y una lectura menor de 2 cm nunca cuenta como presencia.
 
 ### PIR (Sala)
-`PIR_CALENTAMIENTO_S` (30 s en la placa real, 0 en Wokwi): durante ese tiempo tras
-arrancar se ignoran las interrupciones y el nivel del PIR.
+
+| Constante (`config.py`) | Placa real | Wokwi | Qué hace |
+|---|---|---|---|
+| `PIR_CALENTAMIENTO_S` | 30 | 0 | Tras arrancar se ignoran las interrupciones y el nivel del PIR. La consola avisa `[SALA] PIR calentando N s (se ignora su señal)` y, al terminar, `[SALA] PIR listo` |
+| `PIR_CONFIRMAR_MS` | 300 | 0 | La salida del PIR debe seguir en alto ese tiempo para contar como presencia; un pulso más corto (disparo falso) no enciende la luz |
+
+- Con `PIR_CONFIRMAR_MS = 0` el PIR funciona como antes: una interrupción cuenta como
+  presencia aunque el nivel ya haya bajado.
+- Con confirmación, la interrupción se sigue registrando como `IRQ_PIR` (sirve para
+  diagnosticar), pero solo el nivel sostenido cuenta como presencia.
+- Los valores se eligen solos según `ENTORNO`. Para ver los filtros en Wokwi se
+  pueden cambiar a mano en `config.py` (por ejemplo, 10 s y 300 ms): el PIR de Wokwi
+  mantiene la salida en alto varios segundos, así que la confirmación no le estorba.
 
 ### Telemetría: valores filtrados
 Los campos de `lecturas` en la telemetría no cambian de nombre ni de tipo, pero
 publican el valor que se usó para decidir:
 - `distancia_cm`: la **mediana filtrada**; `null` si no hay lectura válida.
-- `pir`: el nivel del PIR después del calentamiento (0 mientras calienta).
+- `pir`: el nivel del PIR después del calentamiento y la confirmación (0 mientras calienta).
 - `ldr_adc`: sigue siendo el **promedio de 8 lecturas** del sensor, sin otro filtro,
   porque hace falta para calibrar.
 
