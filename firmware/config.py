@@ -39,6 +39,7 @@ US_VENTANA = 5 if REAL else 1        # lecturas del HC-SR04 que se combinan (med
 US_MIN_VALIDAS = 2 if REAL else 1    # mínimo de lecturas buenas en la ventana; si no, None
 US_MIN_CM = 2                        # el HC-SR04 no mide bien por debajo de 2 cm
 US_MAX_CM = 400                      # ni por encima de 4 m (mismo rango que valida el backend)
+US_CONFIRMACIONES = 3                # vueltas seguidas que deben coincidir para cambiar la presencia
 PIR_CALENTAMIENTO_S = 30 if REAL else 0   # el PIR real da disparos falsos al encender
 
 # ==================== PINES (según tu circuito) ====================

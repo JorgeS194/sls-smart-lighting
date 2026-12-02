@@ -39,3 +39,29 @@ class FiltroDistancia:
         if len(validas) < self.min_validas:
             return None
         return mediana(validas)
+
+
+class Confirmacion:
+    """Estado (True/False) que solo cambia tras N vueltas SEGUIDAS que piden lo mismo.
+
+    Evita ráfagas: un candidato distinto aislado (eco falso o eco perdido) no
+    alcanza a cambiar el estado, porque el conteo vuelve a 0 en cuanto el
+    candidato coincide de nuevo con el estado actual.
+    Con n=1 se comporta como la decisión cruda (cambia en la misma vuelta).
+    """
+
+    def __init__(self, n, inicial=False):
+        self.n = n
+        self.estado = inicial
+        self._seguidas = 0
+
+    def actualizar(self, candidato):
+        """Recibe la decisión de esta vuelta y devuelve el estado confirmado."""
+        if candidato == self.estado:
+            self._seguidas = 0
+        else:
+            self._seguidas += 1
+            if self._seguidas >= self.n:
+                self.estado = candidato
+                self._seguidas = 0
+        return self.estado

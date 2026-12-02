@@ -6,6 +6,7 @@ import controlador
 import sensor_pir
 import sensor_ldr
 import sensor_ultrasonico
+import filtros
 import actuador_leds
 import historial
 import red
@@ -44,6 +45,9 @@ sensor_ultrasonico.medir_cm()
 time.sleep_ms(60)
 red.iniciar()  # WiFi/MQTT en otro hilo; no espera la conexión para leer sensores
 
+# Habitación 1: la presencia solo cambia tras US_CONFIRMACIONES vueltas seguidas que coinciden.
+confirmacion_hab1 = filtros.Confirmacion(config.US_CONFIRMACIONES)
+
 # ==================== CICLO PRINCIPAL ====================
 zonas_orden = {"SALA": zonas.sala, "HABITACION_1": zonas.hab1, "HABITACION_2": zonas.hab2}
 while True:
@@ -69,8 +73,9 @@ while True:
 
     # Habitación 1: HC-SR04
     distancia = sensor_ultrasonico.medir_filtrado_cm()
-    hay_alguien = logica.hay_presencia_distancia(distancia)
-    controlador.procesar_presencia(zonas.hab1, hay_alguien, int(distancia) if hay_alguien else "")
+    hay_alguien = confirmacion_hab1.actualizar(logica.hay_presencia_distancia(distancia))
+    dato_hab1 = int(distancia) if hay_alguien and distancia is not None else ""
+    controlador.procesar_presencia(zonas.hab1, hay_alguien, dato_hab1)
 
     # Habitación 2: LDR
     valor_ldr = sensor_ldr.leer()
