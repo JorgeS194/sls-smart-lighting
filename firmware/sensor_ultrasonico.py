@@ -5,6 +5,7 @@
 from machine import Pin, time_pulse_us
 import time
 import config
+import filtros
 
 # Los pines vienen de config.py: así Wokwi y la placa real pueden usar pines distintos.
 _trig = Pin(config.PIN_TRIG, Pin.OUT)   # TRIG: nosotros mandamos el pulso
@@ -24,3 +25,14 @@ def medir_cm():
     if duracion < 0:       # -1 o -2: se acabó el tiempo sin recibir eco
         return None
     return duracion * 0.0343 / 2   # velocidad del sonido (cm/µs), ida y vuelta -> /2
+
+
+# Filtro: guarda las últimas US_VENTANA lecturas crudas y entrega su mediana.
+_filtro = filtros.FiltroDistancia(config.US_VENTANA, config.US_MIN_VALIDAS,
+                                  config.US_MIN_CM, config.US_MAX_CM)
+
+
+def medir_filtrado_cm():
+    """UNA medición nueva por llamada (no bloquea). Devuelve la distancia filtrada
+    en cm, o None si no hay suficientes lecturas válidas."""
+    return _filtro.agregar(medir_cm())

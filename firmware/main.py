@@ -34,6 +34,9 @@ print("Sistema iniciado correctamente")
 print("Lectura inicial del LDR: {} (UMBRAL_LUZ = {})\n".format(sensor_ldr.leer(), config.UMBRAL_LUZ))
 
 ultimo_debug = time.ticks_ms()
+inicio_pir = time.ticks_ms()   # el PIR real necesita calentarse: sus disparos iniciales se ignoran
+if config.PIR_CALENTAMIENTO_S:
+    print("[SALA] PIR calentando {} s (se ignora su señal)".format(config.PIR_CALENTAMIENTO_S))
 
 # Calentamiento del HC-SR04: se descarta la primera medición y se espera
 # a que termine cualquier eco pendiente (el sensor necesita ~60 ms entre mediciones).
@@ -45,12 +48,17 @@ red.iniciar()  # WiFi/MQTT en otro hilo; no espera la conexión para leer sensor
 zonas_orden = {"SALA": zonas.sala, "HABITACION_1": zonas.hab1, "HABITACION_2": zonas.hab2}
 while True:
     # Sala: PIR (por interrupción de hardware + lectura del nivel)
-    hubo_irq = sensor_pir.hubo_interrupcion()   # True una sola vez por interrupción
+    calentando = time.ticks_diff(time.ticks_ms(), inicio_pir) < config.PIR_CALENTAMIENTO_S * 1000
+    if calentando:
+        sensor_pir.descartar_interrupcion()
+        hubo_irq = False
+    else:
+        hubo_irq = sensor_pir.hubo_interrupcion()   # True una sola vez por interrupción
     if hubo_irq:
         print("[SALA] Interrupcion de hardware del PIR (IRQ #{})".format(sensor_pir.contador()))
         historial.registrar_evento("SALA", "IRQ_PIR", sensor_pir.contador())
         red.encolar("SALA", "IRQ_PIR", sensor_pir.contador(), zonas.sala["luz"])
-    pir = sensor_pir.hay_movimiento()
+    pir = sensor_pir.hay_movimiento() and not calentando
     ordenes = {}
     orden = red.tomar_orden()
     while orden is not None:
@@ -60,7 +68,7 @@ while True:
     controlador.procesar_presencia(zonas.sala, hubo_irq or pir)
 
     # Habitación 1: HC-SR04
-    distancia = sensor_ultrasonico.medir_cm()
+    distancia = sensor_ultrasonico.medir_filtrado_cm()
     hay_alguien = logica.hay_presencia_distancia(distancia)
     controlador.procesar_presencia(zonas.hab1, hay_alguien, int(distancia) if hay_alguien else "")
 

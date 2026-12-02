@@ -32,6 +32,15 @@ PAUSA_CICLO_MS = 100        # pausa entre cada revisión de los sensores
 ARCHIVO_CSV = "historial.csv"   # archivo donde se guarda el historial (solo ESP32 real)
 MAX_HISTORIAL = 50              # eventos que se conservan en memoria RAM
 
+# ==================== FILTRADO DE SENSORES (el hardware real es ruidoso) ====================
+# En Wokwi los valores son limpios: ventana 1 = lectura cruda = comportamiento idéntico al anterior.
+REAL = ENTORNO == "real"
+US_VENTANA = 5 if REAL else 1        # lecturas del HC-SR04 que se combinan (mediana)
+US_MIN_VALIDAS = 2 if REAL else 1    # mínimo de lecturas buenas en la ventana; si no, None
+US_MIN_CM = 2                        # el HC-SR04 no mide bien por debajo de 2 cm
+US_MAX_CM = 400                      # ni por encima de 4 m (mismo rango que valida el backend)
+PIR_CALENTAMIENTO_S = 30 if REAL else 0   # el PIR real da disparos falsos al encender
+
 # ==================== PINES (según tu circuito) ====================
 PIN_PIR = 13            # Sala: salida del PIR
 PIN_TRIG = 14          # Habitación 1: TRIG del HC-SR04

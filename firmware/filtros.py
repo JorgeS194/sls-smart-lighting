@@ -1,0 +1,41 @@
+# filtros.py: funciones PURAS para limpiar lecturas de sensores.
+# NO importa machine ni toca hardware: se prueba en la PC igual que logica.py.
+# Los sensores (sensor_*.py) lo usan para entregar un dato ya limpio.
+
+
+def mediana(valores):
+    """Mediana de una lista NO vacía. (MicroPython no trae el módulo statistics.)"""
+    ordenados = sorted(valores)
+    n = len(ordenados)
+    mitad = n // 2
+    if n % 2:
+        return ordenados[mitad]
+    return (ordenados[mitad - 1] + ordenados[mitad]) / 2
+
+
+class FiltroDistancia:
+    """Ventana deslizante con las últimas lecturas CRUDAS del HC-SR04.
+
+    - Descarta lo inválido: None (sin eco) o fuera de [minimo, maximo] cm.
+    - Si quedan menos de min_validas lecturas buenas, devuelve None (sin dato fiable).
+    - Si no, devuelve la MEDIANA de las buenas: un valor falso aislado no la mueve.
+    Con ventana=1 y min_validas=1 se comporta como la lectura cruda (caso Wokwi).
+    """
+
+    def __init__(self, ventana, min_validas, minimo, maximo):
+        self.ventana = ventana
+        self.min_validas = min_validas
+        self.minimo = minimo
+        self.maximo = maximo
+        self._lecturas = []
+
+    def agregar(self, cm):
+        """Guarda una lectura cruda (puede ser None) y devuelve la distancia filtrada o None."""
+        self._lecturas.append(cm)
+        if len(self._lecturas) > self.ventana:
+            self._lecturas.pop(0)
+        validas = [x for x in self._lecturas
+                   if x is not None and self.minimo <= x <= self.maximo]
+        if len(validas) < self.min_validas:
+            return None
+        return mediana(validas)
