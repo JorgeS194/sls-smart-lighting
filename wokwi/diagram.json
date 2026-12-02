@@ -24,7 +24,7 @@
       "id": "ultrasonic1",
       "top": -200.1,
       "left": -13.7,
-      "attrs": { "distance": "400" }
+      "attrs": { "distance": "81" }
     },
     {
       "type": "wokwi-photoresistor-sensor",
@@ -140,7 +140,8 @@
       "left": 671.45,
       "rotate": 90,
       "attrs": { "value": "220" }
-    }
+    },
+    { "type": "wokwi-servo", "id": "servo1", "top": 314.8, "left": 393.6, "attrs": {} }
   ],
   "connections": [
     [ "esp:TX", "$serialMonitor:RX", "", [] ],
@@ -190,7 +191,10 @@
     [ "led9:C", "bb2:tn.25", "black", [ "v0" ] ],
     [ "led10:C", "bb2:tn.25", "black", [ "v0" ] ],
     [ "led12:C", "bb2:tn.25", "black", [ "v0" ] ],
-    [ "led11:C", "bb2:tn.25", "black", [ "v0" ] ]
+    [ "led11:C", "bb2:tn.25", "black", [ "v0" ] ],
+    [ "servo1:GND", "esp:GND.2", "black", [ "h-19.2", "v-124.8" ] ],
+    [ "servo1:V+", "esp:5V", "red", [ "h-19.2", "v57.7", "h-240", "v-19.2" ] ],
+    [ "servo1:PWM", "esp:25", "green", [ "h-9.6", "v57.8", "h-259.2", "v-124.8" ] ]
   ],
   "dependencies": {}
 }
