@@ -28,6 +28,16 @@ La prueba visual en Wokwi se sigue haciendo a mano.
 python -m unittest tests.test_firmware_pasos_wokwi -v
 ```
 
+## test_firmware_pir.py
+Calentamiento y confirmación del PIR con el `main.py` real: valores por entorno,
+`filtros.ConfirmacionNivel`, comportamiento de Wokwi igual al anterior, disparos
+ignorados durante el calentamiento, pulso corto sin presencia (ni historial ni MQTT,
+solo `DEBUG_SENSORES`) y `pir` publicado.
+
+```bash
+python -m unittest tests.test_firmware_pir -v
+```
+
 ## Convención
 - Un archivo por área: `test_firmware_*.py`, `test_backend_*.py`.
 - Cada prueba indica el requerimiento que verifica (RF-xx / RNF-xx) para alimentar la tabla de verificación del informe final.

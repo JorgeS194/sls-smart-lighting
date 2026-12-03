@@ -43,6 +43,7 @@ US_MIN_CM = 2                        # el HC-SR04 no mide bien por debajo de 2 c
 US_MAX_CM = 400                      # ni por encima de 4 m (mismo rango que valida el backend)
 US_CONFIRMACIONES = 3                # vueltas seguidas que deben coincidir para cambiar la presencia
 PIR_CALENTAMIENTO_S = 30 if REAL else 0   # el PIR real da disparos falsos al encender
+PIR_CONFIRMAR_MS = 300 if REAL else 0     # ms que la salida del PIR debe seguir en alto para contar (0 = sin confirmación)
 
 # ==================== PINES (según tu circuito) ====================
 PIN_PIR = 13            # Sala: salida del PIR
