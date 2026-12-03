@@ -50,9 +50,10 @@ def procesar_presencia(zona, hay_presencia, dato="", manual_apagado=False):
         aplicar_evento(zona, evento, dato)
 
 
-def procesar_ldr(zona, valor):
-    """Habitación 2: logica.py decide, controlador.py ejecuta."""
-    for evento in logica.evaluar_zona_ldr(zona, valor):
+def procesar_ldr(zona, valor, oscuro=None):
+    """Habitación 2: logica.py decide, controlador.py ejecuta.
+    'oscuro' es la clasificación ya confirmada (None: la calcula logica.py)."""
+    for evento in logica.evaluar_zona_ldr(zona, valor, oscuro):
         aplicar_evento(zona, evento, valor)
 
 

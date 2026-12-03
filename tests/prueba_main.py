@@ -49,11 +49,12 @@ def descomentar_csv(fuente):
 
 
 def ejecutar(fuente, etiqueta, csv=False, preparar_red=None, distancia_cm=None, ciclos=CICLOS,
-             pir=None):
+             pir=None, ldr=None):
     """distancia_cm: función opcional (ciclo -> cm o None) que reemplaza el escenario
     del HC-SR04; ciclos: cuántas pausas del ciclo principal se simulan;
     pir: función opcional (ciclo -> 0/1) que reemplaza el nivel del PIR y dispara
-    la interrupción en cada flanco de subida (sin las dos IRQ fijas del escenario).
+    la interrupción en cada flanco de subida (sin las dos IRQ fijas del escenario);
+    ldr: función opcional (ciclo -> valor del ADC) que reemplaza el escenario del LDR.
     En ns["_leds"] queda el byte del 74HC595 después de cada pausa."""
     estado = {"ciclo": 0, "ms": 0, "pines": {}, "log": [], "leds": []}
     servicio_red = None
@@ -70,6 +71,8 @@ def ejecutar(fuente, etiqueta, csv=False, preparar_red=None, distancia_cm=None, 
         return 50.0 if 20 <= estado["ciclo"] < 60 else None  # sin eco fuera
 
     def ldr_valor():
+        if ldr is not None:
+            return ldr(estado["ciclo"])
         return 3000 if 70 <= estado["ciclo"] <= 120 else 500
 
     # ---- modulo machine falso ----

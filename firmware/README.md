@@ -12,7 +12,7 @@ Código MicroPython del ESP32. **Esta carpeta es plana a propósito**: Wokwi web
 | `config.py` | `ENTORNO` ("wokwi" / "real"), pines, umbrales, tiempos, tópicos MQTT |
 | `secrets_example.py` | Plantilla de credenciales. El `secrets.py` real **no se sube** |
 | `logica.py` | Clasificación, histéresis y decisiones que actualizan el estado (sin `machine`) |
-| `filtros.py` | Filtros puros de lecturas: mediana del HC-SR04, confirmación de N vueltas y confirmación de nivel del PIR (sin `machine`) |
+| `filtros.py` | Filtros puros de lecturas: mediana del HC-SR04, confirmación de N vueltas, de nivel (PIR) y de tiempo (LDR) (sin `machine`) |
 | `zonas.py` | Estado de Sala, Habitación 1 y Habitación 2 |
 | `controlador.py` | Ejecuta eventos: LEDs, consola e historial |
 | `historial.py` | Registro en RAM y CSV opcional para placa real |
@@ -70,13 +70,30 @@ el estado, y una lectura menor de 2 cm nunca cuenta como presencia.
   pueden cambiar a mano en `config.py` (por ejemplo, 10 s y 300 ms): el PIR de Wokwi
   mantiene la salida en alto varios segundos, así que la confirmación no le estorba.
 
+### LDR (Habitación 2)
+
+| Constante (`config.py`) | Placa real | Wokwi | Qué hace |
+|---|---|---|---|
+| `LDR_CONFIRMAR_MS` | 3000 | 1000 | La nueva clase (oscuro o claro) debe mantenerse ese tiempo antes del evento: una sombra breve o un parpadeo no cambian nada |
+| `LDR_APORTE_LED` | 0 | 0 | Cuentas de ADC de luz que el propio LED azul agrega al LDR. Si es mayor que 0, se compensan mientras el LED está encendido para que no se apague a sí mismo |
+| `OSCURO_ES_VALOR_ALTO` | True | True | Orientación del módulo: `True` si la oscuridad da un valor alto |
+
+**Pendiente de calibrar con el módulo real** (todavía no lo tenemos): `UMBRAL_LUZ` (2000),
+`HISTERESIS_LUZ` (150), `OSCURO_ES_VALOR_ALTO` y `LDR_APORTE_LED`. Procedimiento sugerido:
+1. Activar `DEBUG_SENSORES = True` y anotar `ldr_adc` con la habitación clara y oscura:
+   si el valor sube al oscurecer, `OSCURO_ES_VALOR_ALTO = True`; si baja, `False`.
+2. Elegir `UMBRAL_LUZ` entre ambos valores y una `HISTERESIS_LUZ` que cubra el ruido.
+3. Con la habitación oscura, anotar `ldr_adc` con el LED azul apagado y encendido:
+   la diferencia es `LDR_APORTE_LED`.
+4. Mejor aún, separar físicamente el LDR del LED (o taparlo) para que el aporte sea 0.
+
 ### Telemetría: valores filtrados
 Los campos de `lecturas` en la telemetría no cambian de nombre ni de tipo, pero
 publican el valor que se usó para decidir:
 - `distancia_cm`: la **mediana filtrada**; `null` si no hay lectura válida.
 - `pir`: el nivel del PIR después del calentamiento y la confirmación (0 mientras calienta).
-- `ldr_adc`: sigue siendo el **promedio de 8 lecturas** del sensor, sin otro filtro,
-  porque hace falta para calibrar.
+- `ldr_adc`: sigue siendo el **promedio de 8 lecturas** del sensor, sin confirmación ni
+  compensación del LED, porque hace falta para calibrar.
 
 ### Calibración: `DEBUG_SENSORES`
 Con `DEBUG_SENSORES = True` (por defecto `False`) cada vuelta imprime por la consola

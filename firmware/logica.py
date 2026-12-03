@@ -26,6 +26,16 @@ def esta_oscuro(valor, estaba_oscuro):
     return valor < config.UMBRAL_LUZ - config.HISTERESIS_LUZ
 
 
+def compensar_aporte_led(valor, led_encendido):
+    """Habitación 2: quita del valor del LDR la luz que agrega el propio LED azul
+    (LDR_APORTE_LED cuentas de ADC), para que el LED encendido no parezca luz ambiente."""
+    if not led_encendido or not config.LDR_APORTE_LED:
+        return valor
+    if config.OSCURO_ES_VALOR_ALTO:
+        return valor + config.LDR_APORTE_LED   # la luz baja el valor: se devuelve lo que bajó
+    return valor - config.LDR_APORTE_LED       # la luz sube el valor: se resta
+
+
 # ==================== DECISIÓN POR ZONA ====================
 # Cada función actualiza el estado de la zona (el diccionario "zona") y devuelve
 # una lista con los EVENTOS que ocurrieron en esta vuelta (puede estar vacía).
@@ -62,11 +72,13 @@ def evaluar_zona_presencia(zona, hay_presencia, ahora, manual_apagado=False):
     return eventos
 
 
-def evaluar_zona_ldr(zona, valor):
+def evaluar_zona_ldr(zona, valor, oscuro=None):
     """Habitación 2: enciende con poca luz y apaga con luz suficiente.
+    'oscuro' es la clasificación ya confirmada; si no se da, se calcula con esta_oscuro().
     Eventos posibles: OSCURIDAD, LUZ_ENCENDIDA, LUZ_SUFICIENTE, LUZ_APAGADA."""
     eventos = []
-    oscuro = esta_oscuro(valor, zona["oscuro"])
+    if oscuro is None:
+        oscuro = esta_oscuro(valor, zona["oscuro"])
 
     if oscuro != zona["oscuro"]:
         eventos.append("OSCURIDAD" if oscuro else "LUZ_SUFICIENTE")

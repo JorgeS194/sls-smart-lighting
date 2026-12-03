@@ -49,6 +49,8 @@ red.iniciar()  # WiFi/MQTT en otro hilo; no espera la conexión para leer sensor
 confirmacion_hab1 = filtros.Confirmacion(config.US_CONFIRMACIONES)
 # Sala: el nivel del PIR solo cuenta si sigue en alto PIR_CONFIRMAR_MS (0 = sin confirmación).
 confirmacion_pir = filtros.ConfirmacionNivel(config.PIR_CONFIRMAR_MS)
+# Habitación 2: la clase oscuro/claro solo cambia si se mantiene LDR_CONFIRMAR_MS.
+confirmacion_ldr = filtros.ConfirmacionTiempo(config.LDR_CONFIRMAR_MS, zonas.hab2["oscuro"])
 pir_listo = not config.PIR_CALENTAMIENTO_S   # para avisar UNA vez cuando termina el calentamiento
 irq_pendiente = False   # con confirmación: interrupción que espera a que el pulso se confirme
 pir_descartados = 0     # pulsos no confirmados: solo se cuentan aquí (no van al historial ni a MQTT)
@@ -106,8 +108,11 @@ while True:
     controlador.procesar_presencia(zonas.hab1, hay_alguien, dato_hab1)
 
     # Habitación 2: LDR
-    valor_ldr = sensor_ldr.leer()
-    controlador.procesar_ldr(zonas.hab2, valor_ldr)
+    valor_ldr = sensor_ldr.leer()   # promedio de 8 lecturas: es lo que se publica (ldr_adc)
+    valor_decision = logica.compensar_aporte_led(valor_ldr, zonas.hab2["luz"])
+    candidato = logica.esta_oscuro(valor_decision, zonas.hab2["oscuro"])
+    oscuro = confirmacion_ldr.actualizar(candidato, time.ticks_ms())
+    controlador.procesar_ldr(zonas.hab2, valor_ldr, oscuro)
     modos = {nombre: zona["modo"] for nombre, zona in zonas_orden.items()}
     red.muestrear(pir, valor_ldr, distancia, zonas.sala["luz"],
                   zonas.hab1["luz"], zonas.hab2["luz"], modos, ordenes)

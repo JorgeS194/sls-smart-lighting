@@ -38,6 +38,16 @@ solo `DEBUG_SENSORES`) y `pir` publicado.
 python -m unittest tests.test_firmware_pir -v
 ```
 
+## test_firmware_ldr.py
+Confirmación temporal del LDR, compensación del aporte del LED y orientación con el
+`main.py` real: valores por entorno, `filtros.ConfirmacionTiempo`, pasos de Wokwi
+(oscuro, claro, sombra breve y parpadeo), orientación invertida, LED que se apaga a
+sí mismo sin compensar y `ldr_adc` publicado sin filtrar.
+
+```bash
+python -m unittest tests.test_firmware_ldr -v
+```
+
 ## Convención
 - Un archivo por área: `test_firmware_*.py`, `test_backend_*.py`.
 - Cada prueba indica el requerimiento que verifica (RF-xx / RNF-xx) para alimentar la tabla de verificación del informe final.
