@@ -37,6 +37,12 @@ def hubo_interrupcion():
     return False
 
 
+def descartar_interrupcion():
+    """Baja la bandera SIN contarla (se usa mientras el PIR real se calienta)."""
+    global _evento
+    _evento = False
+
+
 def contador():
     """Cantidad de interrupciones atendidas desde el arranque."""
     return _contador

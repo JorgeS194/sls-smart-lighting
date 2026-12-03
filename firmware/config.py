@@ -28,9 +28,21 @@ UMBRAL_LUZ = 2000           # valor del ADC (0-4095) que separa "oscuro" de "cla
 HISTERESIS_LUZ = 150        # margen para evitar parpadeos cerca del umbral
 OSCURO_ES_VALOR_ALTO = True # True: oscuridad = valor ADC alto | False: oscuridad = valor ADC bajo
 DEPURAR_LDR = False         # True: imprime el valor del LDR cada segundo (para calibrar el umbral)
+DEBUG_SENSORES = False      # True: imprime por consola serial los valores CRUDOS de cada vuelta (calibración; nunca se publica por MQTT)
 PAUSA_CICLO_MS = 100        # pausa entre cada revisión de los sensores
 ARCHIVO_CSV = "historial.csv"   # archivo donde se guarda el historial (solo ESP32 real)
 MAX_HISTORIAL = 50              # eventos que se conservan en memoria RAM
+
+# ==================== FILTRADO DE SENSORES (el hardware real es ruidoso) ====================
+# El filtro del HC-SR04 está activo también en Wokwi, para probar en la simulación lo mismo
+# que correrá en la placa (con valores limpios solo agrega una demora de menos de 1 s).
+REAL = ENTORNO == "real"
+US_VENTANA = 5                       # lecturas del HC-SR04 que se combinan (mediana)
+US_MIN_VALIDAS = 2                   # mínimo de lecturas buenas en la ventana; si no, None
+US_MIN_CM = 2                        # el HC-SR04 no mide bien por debajo de 2 cm
+US_MAX_CM = 400                      # ni por encima de 4 m (mismo rango que valida el backend)
+US_CONFIRMACIONES = 3                # vueltas seguidas que deben coincidir para cambiar la presencia
+PIR_CALENTAMIENTO_S = 30 if REAL else 0   # el PIR real da disparos falsos al encender
 
 # ==================== PINES (según tu circuito) ====================
 PIN_PIR = 13            # Sala: salida del PIR

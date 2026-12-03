@@ -6,6 +6,7 @@ import controlador
 import sensor_pir
 import sensor_ldr
 import sensor_ultrasonico
+import filtros
 import actuador_leds
 import historial
 import red
@@ -34,6 +35,9 @@ print("Sistema iniciado correctamente")
 print("Lectura inicial del LDR: {} (UMBRAL_LUZ = {})\n".format(sensor_ldr.leer(), config.UMBRAL_LUZ))
 
 ultimo_debug = time.ticks_ms()
+inicio_pir = time.ticks_ms()   # el PIR real necesita calentarse: sus disparos iniciales se ignoran
+if config.PIR_CALENTAMIENTO_S:
+    print("[SALA] PIR calentando {} s (se ignora su señal)".format(config.PIR_CALENTAMIENTO_S))
 
 # Calentamiento del HC-SR04: se descarta la primera medición y se espera
 # a que termine cualquier eco pendiente (el sensor necesita ~60 ms entre mediciones).
@@ -41,16 +45,24 @@ sensor_ultrasonico.medir_cm()
 time.sleep_ms(60)
 red.iniciar()  # WiFi/MQTT en otro hilo; no espera la conexión para leer sensores
 
+# Habitación 1: la presencia solo cambia tras US_CONFIRMACIONES vueltas seguidas que coinciden.
+confirmacion_hab1 = filtros.Confirmacion(config.US_CONFIRMACIONES)
+
 # ==================== CICLO PRINCIPAL ====================
 zonas_orden = {"SALA": zonas.sala, "HABITACION_1": zonas.hab1, "HABITACION_2": zonas.hab2}
 while True:
     # Sala: PIR (por interrupción de hardware + lectura del nivel)
-    hubo_irq = sensor_pir.hubo_interrupcion()   # True una sola vez por interrupción
+    calentando = time.ticks_diff(time.ticks_ms(), inicio_pir) < config.PIR_CALENTAMIENTO_S * 1000
+    if calentando:
+        sensor_pir.descartar_interrupcion()
+        hubo_irq = False
+    else:
+        hubo_irq = sensor_pir.hubo_interrupcion()   # True una sola vez por interrupción
     if hubo_irq:
         print("[SALA] Interrupcion de hardware del PIR (IRQ #{})".format(sensor_pir.contador()))
         historial.registrar_evento("SALA", "IRQ_PIR", sensor_pir.contador())
         red.encolar("SALA", "IRQ_PIR", sensor_pir.contador(), zonas.sala["luz"])
-    pir = sensor_pir.hay_movimiento()
+    pir = sensor_pir.hay_movimiento() and not calentando
     ordenes = {}
     orden = red.tomar_orden()
     while orden is not None:
@@ -60,9 +72,10 @@ while True:
     controlador.procesar_presencia(zonas.sala, hubo_irq or pir)
 
     # Habitación 1: HC-SR04
-    distancia = sensor_ultrasonico.medir_cm()
-    hay_alguien = logica.hay_presencia_distancia(distancia)
-    controlador.procesar_presencia(zonas.hab1, hay_alguien, int(distancia) if hay_alguien else "")
+    distancia = sensor_ultrasonico.medir_filtrado_cm()
+    hay_alguien = confirmacion_hab1.actualizar(logica.hay_presencia_distancia(distancia))
+    dato_hab1 = int(distancia) if hay_alguien and distancia is not None else ""
+    controlador.procesar_presencia(zonas.hab1, hay_alguien, dato_hab1)
 
     # Habitación 2: LDR
     valor_ldr = sensor_ldr.leer()
@@ -71,7 +84,14 @@ while True:
     red.muestrear(pir, valor_ldr, distancia, zonas.sala["luz"],
                   zonas.hab1["luz"], zonas.hab2["luz"], modos, ordenes)
 
-    # Ayuda de calibración (opcional)
+    # Ayuda de calibración (opcional): valores CRUDOS por consola serial, nunca por MQTT
+    if config.DEBUG_SENSORES:
+        cruda = sensor_ultrasonico.ultima_cruda_cm()
+        print("[DEBUG] crudo: pir={} distancia_cm={} ldr_adc={}".format(
+            int(sensor_pir.hay_movimiento()),
+            "sin eco" if cruda is None else "{:.1f}".format(cruda), valor_ldr))
+
+    # Ayuda de calibración del LDR (opcional)
     if config.DEPURAR_LDR and time.ticks_diff(time.ticks_ms(), ultimo_debug) >= 1000:
         print("[DEBUG] LDR = {}".format(valor_ldr))
         ultimo_debug = time.ticks_ms()
