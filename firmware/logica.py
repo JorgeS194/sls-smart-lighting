@@ -27,8 +27,8 @@ def esta_oscuro(valor, estaba_oscuro):
 
 
 def compensar_aporte_led(valor, led_encendido):
-    """Habitación 2: quita del valor del LDR la luz que agrega el propio LED azul
-    (LDR_APORTE_LED cuentas de ADC), para que el LED encendido no parezca luz ambiente."""
+    """Habitación 2: quita del valor del LDR la luz que agregan sus propios LEDs (azul y
+    amarillo; LDR_APORTE_LED cuentas de ADC), para que la luz encendida no parezca luz ambiente."""
     if not led_encendido or not config.LDR_APORTE_LED:
         return valor
     if config.OSCURO_ES_VALOR_ALTO:
