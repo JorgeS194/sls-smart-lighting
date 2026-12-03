@@ -1,7 +1,8 @@
 # zonas.py: el ESTADO de cada zona de la casa (qué está pasando en cada una ahora mismo).
 # Este archivo SOLO guarda datos: no lee sensores, no decide y no toca LEDs.
 #   - logica.py actualiza estos diccionarios (presencia, luz, oscuro, ultima).
-#   - main.py los pasa a controlador.py, que aplica los eventos y usa "bit" para el LED.
+#   - main.py los pasa a controlador.py, que aplica los eventos y usa "bit" (y "bits_extra",
+#     si la zona tiene más de un LED) para encender o apagar su luz.
 # Los diccionarios se comparten por referencia: todos los archivos ven los mismos
 # objetos, así que NUNCA hay que reasignarlos (zonas.sala = ...), solo modificar sus claves.
 
@@ -15,6 +16,6 @@ sala = {"nombre": "SALA", "bit": config.BIT_SALA,
 hab1 = {"nombre": "HABITACION 1", "bit": config.BIT_HAB1,
         "presencia": False, "luz": False, "ultima": 0, "modo": "auto", "manual": False}
 
-# Habitación 2 (LDR): oscuridad con histéresis (no usa temporizador).
-hab2 = {"nombre": "HABITACION 2", "bit": config.BIT_HAB2,
+# Habitación 2 (LDR): oscuridad con histéresis (no usa temporizador). Su luz son dos LEDs: Q5 y Q4.
+hab2 = {"nombre": "HABITACION 2", "bit": config.BIT_HAB2, "bits_extra": (config.BIT_HAB2_EXTRA,),
         "oscuro": False, "luz": False, "modo": "auto", "manual": False}

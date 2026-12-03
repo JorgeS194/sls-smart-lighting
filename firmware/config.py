@@ -47,7 +47,7 @@ PIR_CONFIRMAR_MS = 300 if REAL else 0     # ms que la salida del PIR debe seguir
 # LDR (Habitación 2). PENDIENTE DE CALIBRAR con el módulo real: UMBRAL_LUZ, HISTERESIS_LUZ,
 # OSCURO_ES_VALOR_ALTO y LDR_APORTE_LED (medirlos con DEBUG_SENSORES = True).
 LDR_CONFIRMAR_MS = 3000 if REAL else 1000  # ms que la nueva clase (oscuro/claro) debe mantenerse: una sombra breve no cambia nada
-LDR_APORTE_LED = 0                          # cuentas de ADC de luz que el propio LED azul agrega al LDR (0 = sin compensar)
+LDR_APORTE_LED = 0                          # cuentas de ADC de luz que los LEDs de la Habitación 2 (azul y amarillo) agregan al LDR (0 = sin compensar)
 
 # ==================== PINES (según tu circuito) ====================
 PIN_PIR = 13            # Sala: salida del PIR
@@ -63,3 +63,4 @@ PIN_SHCP = 23          # 74HC595: SHCP (reloj)
 BIT_SALA = 7   # Q7 -> LED rojo
 BIT_HAB1 = 6   # Q6 -> LED verde
 BIT_HAB2 = 5   # Q5 -> LED azul
+BIT_HAB2_EXTRA = 4   # Q4 -> LED amarillo: segunda luz de la Habitación 2 (se enciende junto con Q5)

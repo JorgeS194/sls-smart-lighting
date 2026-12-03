@@ -48,6 +48,15 @@ sí mismo sin compensar y `ldr_adc` publicado sin filtrar.
 python -m unittest tests.test_firmware_ldr -v
 ```
 
+## test_firmware_ldr_dos_leds.py
+La Habitación 2 enciende Q5 (azul) y Q4 (amarillo) juntos con el `main.py` real: al
+oscurecer, al aclarar y con las órdenes del dashboard (encender, apagar y automático);
+Q0-Q3 siguen apagados.
+
+```bash
+python -m unittest tests.test_firmware_ldr_dos_leds -v
+```
+
 ## Convención
 - Un archivo por área: `test_firmware_*.py`, `test_backend_*.py`.
 - Cada prueba indica el requerimiento que verifica (RF-xx / RNF-xx) para alimentar la tabla de verificación del informe final.

@@ -24,6 +24,21 @@ Código MicroPython del ESP32. **Esta carpeta es plana a propósito**: Wokwi web
 | `red.py` | WiFi, MQTT y reintentos (Etapa 3) |
 | `mensajes.py` | Arma el JSON de cada mensaje |
 
+## Zonas y LEDs
+
+| Zona | Sensor (GPIO) | LED (salida del 74HC595) |
+|---|---|---|
+| Sala | PIR (13) | Rojo (Q7) |
+| Habitación 1 | HC-SR04 (TRIG 14 / ECHO 12) | Verde (Q6) |
+| Habitación 2 | LDR (AO 34) | **Azul (Q5) y amarillo (Q4)**, siempre juntos |
+
+Q0 a Q3 quedan apagados. La Habitación 2 maneja sus dos LEDs a la vez en modo
+automático y con las órdenes del dashboard (encender, apagar y automático):
+`zonas.hab2` tiene `"bit"` (Q5) y `"bits_extra"` (Q4), y `controlador.poner_luz()`
+enciende o apaga todos los LEDs de la zona. En `config.py`: `BIT_HAB2 = 5` y
+`BIT_HAB2_EXTRA = 4`. El contrato MQTT y la telemetría no cambian: la zona sigue
+teniendo una sola luz (`HABITACION_2`).
+
 Regla: después de **cada** corte de módulo se prueba en Wokwi que el comportamiento sea idéntico antes de seguir.
 
 `red.py` y `mensajes.py` ya están implementados; la comunicación está desactivada
@@ -75,7 +90,7 @@ el estado, y una lectura menor de 2 cm nunca cuenta como presencia.
 | Constante (`config.py`) | Placa real | Wokwi | Qué hace |
 |---|---|---|---|
 | `LDR_CONFIRMAR_MS` | 3000 | 1000 | La nueva clase (oscuro o claro) debe mantenerse ese tiempo antes del evento: una sombra breve o un parpadeo no cambian nada |
-| `LDR_APORTE_LED` | 0 | 0 | Cuentas de ADC de luz que el propio LED azul agrega al LDR. Si es mayor que 0, se compensan mientras el LED está encendido para que no se apague a sí mismo |
+| `LDR_APORTE_LED` | 0 | 0 | Cuentas de ADC de luz que los propios LEDs de la Habitación 2 (azul y amarillo) agregan al LDR. Si es mayor que 0, se compensan mientras la luz está encendida para que no se apague a sí misma |
 | `OSCURO_ES_VALOR_ALTO` | True | True | Orientación del módulo: `True` si la oscuridad da un valor alto |
 
 **Pendiente de calibrar con el módulo real** (todavía no lo tenemos): `UMBRAL_LUZ` (2000),
@@ -83,9 +98,11 @@ el estado, y una lectura menor de 2 cm nunca cuenta como presencia.
 1. Activar `DEBUG_SENSORES = True` y anotar `ldr_adc` con la habitación clara y oscura:
    si el valor sube al oscurecer, `OSCURO_ES_VALOR_ALTO = True`; si baja, `False`.
 2. Elegir `UMBRAL_LUZ` entre ambos valores y una `HISTERESIS_LUZ` que cubra el ruido.
-3. Con la habitación oscura, anotar `ldr_adc` con el LED azul apagado y encendido:
-   la diferencia es `LDR_APORTE_LED`.
-4. Mejor aún, separar físicamente el LDR del LED (o taparlo) para que el aporte sea 0.
+3. Con la habitación oscura, anotar `ldr_adc` con la luz de la Habitación 2 apagada y
+   encendida: la diferencia es `LDR_APORTE_LED`. **Ahora son dos LEDs (azul y amarillo)
+   los que pueden alumbrar al sensor**, así que se mide con los dos encendidos a la vez
+   (por ejemplo, con la orden "encender" del dashboard), no con uno solo.
+4. Mejor aún, separar físicamente el LDR de los dos LEDs (o taparlo) para que el aporte sea 0.
 
 ### Telemetría: valores filtrados
 Los campos de `lecturas` en la telemetría no cambian de nombre ni de tipo, pero

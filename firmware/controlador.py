@@ -12,6 +12,13 @@ import historial
 import red
 
 
+def poner_luz(zona, encendida):
+    """Enciende o apaga TODOS los LEDs de la zona: "bit" y, si tiene, "bits_extra"."""
+    actuador_leds.poner(zona["bit"], encendida)
+    for bit in zona.get("bits_extra", ()):
+        actuador_leds.poner(bit, encendida)
+
+
 def aplicar_evento(zona, evento, dato=""):
     """Ejecuta un evento que decidió logica.py: LED, mensaje y historial.
     'dato' es la distancia (Habitación 1) o el valor del LDR (Habitación 2)."""
@@ -32,11 +39,11 @@ def aplicar_evento(zona, evento, dato=""):
         print("[{}] Luz ambiente suficiente (LDR = {})".format(nombre, dato))
         historial.registrar_evento(nombre, "LUZ_SUFICIENTE", dato)
     elif evento == "LUZ_ENCENDIDA":
-        actuador_leds.poner(zona["bit"], True)
+        poner_luz(zona, True)
         print("[{}] Luz ENCENDIDA".format(nombre))
         historial.registrar_evento(nombre, "LUZ_ENCENDIDA")
     elif evento == "LUZ_APAGADA":
-        actuador_leds.poner(zona["bit"], False)
+        poner_luz(zona, False)
         print("[{}] Luz APAGADA".format(nombre))
         historial.registrar_evento(nombre, "LUZ_APAGADA")
 
