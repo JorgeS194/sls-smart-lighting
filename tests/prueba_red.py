@@ -433,7 +433,10 @@ class PruebaRed(unittest.TestCase):
                         evaluar(not luz, 400 if luz else 3000)
                         self.assertIs(zona["luz"], luz)
                         self.assertEqual(zona["modo"], "manual")
-                        self.assertEqual(ns["actuador_leds"]._estado & 31, 0)
+                        # Q0-Q3 no se usan; Q4 (amarillo) es la segunda luz de la Habitación 2.
+                        self.assertEqual(ns["actuador_leds"]._estado & 15, 0)
+                        self.assertEqual(bool(ns["actuador_leds"]._estado >> 4 & 1),
+                                         bool(zonas.hab2["luz"]))
                         eventos = len(ns["historial"].eventos())
                         salida = sys.stdout.getvalue()
                         controlador.aplicar_orden(zona, orden)
