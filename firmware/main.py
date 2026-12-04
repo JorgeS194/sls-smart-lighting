@@ -66,7 +66,9 @@ def registrar_irq_pir():
 
 
 # ==================== CICLO PRINCIPAL ====================
-zonas_orden = {"SALA": zonas.sala, "HABITACION_1": zonas.hab1, "HABITACION_2": zonas.hab2}
+zonas_luces = {"SALA": zonas.sala, "HABITACION_1": zonas.hab1, "HABITACION_2": zonas.hab2}
+zonas_orden = dict(zonas_luces, VENTILADOR=zonas.ventilador)   # el dashboard también ordena al ventilador
+ventilador_modo_antes = "auto"
 while True:
     # Sala: PIR (por interrupción de hardware + lectura del nivel)
     calentando = time.ticks_diff(time.ticks_ms(), inicio_pir) < config.PIR_CALENTAMIENTO_S * 1000
@@ -106,22 +108,35 @@ while True:
     irq_cuenta = hubo_irq and config.PIR_CONFIRMAR_MS == 0
     controlador.procesar_presencia(zonas.sala, irq_cuenta or pir)
 
-    # Sala: ventilador. Se enciende con DISPAROS_VENTILADOR disparos confirmados del PIR
-    # en VENTANA_VENTILADOR_S o con PRESENCIA_VENTILADOR_S de presencia continua, y se
-    # apaga tras APAGADO_VENTILADOR_S sin presencia.
-    accion = logica.decidir_ventilador(zonas.ventilador, disparo_pir, zonas.sala["presencia"],
-                                       actuador_ventilador.esta_encendido(), time.ticks_ms())
-    if accion == "ENCENDER_DISPAROS":
-        actuador_ventilador.encender()
-        print("[VENTILADOR] Encendido ({} disparos del PIR en {} s)".format(
-            config.DISPAROS_VENTILADOR, config.VENTANA_VENTILADOR_S))
-    elif accion == "ENCENDER_PRESENCIA":
-        actuador_ventilador.encender()
-        print("[VENTILADOR] Encendido (presencia continua {} s en la Sala)".format(
-            config.PRESENCIA_VENTILADOR_S))
-    elif accion == "APAGAR":
-        actuador_ventilador.apagar()
-        print("[VENTILADOR] Apagado ({} s sin presencia en la Sala)".format(config.APAGADO_VENTILADOR_S))
+    # Sala: ventilador. En modo manual (orden del dashboard) manda la orden; en automático,
+    # se enciende con DISPAROS_VENTILADOR disparos confirmados del PIR en
+    # VENTANA_VENTILADOR_S o con PRESENCIA_VENTILADOR_S de presencia continua, y se apaga
+    # tras APAGADO_VENTILADOR_S sin presencia.
+    if zonas.ventilador["modo"] == "auto" and ventilador_modo_antes == "manual":
+        logica.reiniciar_ventilador(zonas.ventilador, time.ticks_ms())
+    ventilador_modo_antes = zonas.ventilador["modo"]
+    if zonas.ventilador["modo"] == "manual":
+        if zonas.ventilador["manual"] != actuador_ventilador.esta_encendido():
+            if zonas.ventilador["manual"]:
+                actuador_ventilador.encender()
+                print("[VENTILADOR] Encendido (orden manual)")
+            else:
+                actuador_ventilador.apagar()
+                print("[VENTILADOR] Apagado (orden manual)")
+    else:
+        accion = logica.decidir_ventilador(zonas.ventilador, disparo_pir, zonas.sala["presencia"],
+                                           actuador_ventilador.esta_encendido(), time.ticks_ms())
+        if accion == "ENCENDER_DISPAROS":
+            actuador_ventilador.encender()
+            print("[VENTILADOR] Encendido ({} disparos del PIR en {} s)".format(
+                config.DISPAROS_VENTILADOR, config.VENTANA_VENTILADOR_S))
+        elif accion == "ENCENDER_PRESENCIA":
+            actuador_ventilador.encender()
+            print("[VENTILADOR] Encendido (presencia continua {} s en la Sala)".format(
+                config.PRESENCIA_VENTILADOR_S))
+        elif accion == "APAGAR":
+            actuador_ventilador.apagar()
+            print("[VENTILADOR] Apagado ({} s sin presencia en la Sala)".format(config.APAGADO_VENTILADOR_S))
     actuador_ventilador.actualizar()   # un paso del barrido del servo, si toca (no bloquea)
 
     # Habitación 1: HC-SR04
@@ -136,9 +151,10 @@ while True:
     candidato = logica.esta_oscuro(valor_decision, zonas.hab2["oscuro"])
     oscuro = confirmacion_ldr.actualizar(candidato, time.ticks_ms())
     controlador.procesar_ldr(zonas.hab2, valor_ldr, oscuro)
-    modos = {nombre: zona["modo"] for nombre, zona in zonas_orden.items()}
+    modos = {nombre: zona["modo"] for nombre, zona in zonas_luces.items()}   # solo las luces
+    ventilador = {"encendido": actuador_ventilador.esta_encendido(), "modo": zonas.ventilador["modo"]}
     red.muestrear(pir, valor_ldr, distancia, zonas.sala["luz"],
-                  zonas.hab1["luz"], zonas.hab2["luz"], modos, ordenes)
+                  zonas.hab1["luz"], zonas.hab2["luz"], modos, ordenes, ventilador)
 
     # Ayuda de calibración (opcional): valores CRUDOS por consola serial, nunca por MQTT
     if config.DEBUG_SENSORES:

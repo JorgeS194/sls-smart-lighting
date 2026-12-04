@@ -23,4 +23,6 @@ hab2 = {"nombre": "HABITACION 2", "bit": config.BIT_HAB2, "bits_extra": (config.
 # Ventilador de la Sala: tiempos (ticks_ms) de los últimos disparos confirmados del PIR,
 # de la última vez que hubo presencia y de cuándo empezó la presencia continua actual
 # (None si ahora no hay presencia). Si está encendido lo dice actuador_ventilador.
-ventilador = {"disparos": [], "ultima_presencia": 0, "desde_presencia": None}
+# "modo" y "manual" funcionan igual que en las luces (órdenes del dashboard).
+ventilador = {"nombre": "VENTILADOR", "disparos": [], "ultima_presencia": 0,
+              "desde_presencia": None, "modo": "auto", "manual": False}

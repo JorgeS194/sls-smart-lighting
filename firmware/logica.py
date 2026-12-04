@@ -128,3 +128,11 @@ def decidir_ventilador(estado, disparo, presencia, encendido, ahora):
         del disparos[:]
         return "APAGAR"
     return None
+
+
+def reiniciar_ventilador(estado, ahora):
+    """Al volver a modo automático: olvida los disparos y la presencia de antes, para
+    que el criterio empiece de cero (el apagado cuenta 30 s desde este momento)."""
+    del estado["disparos"][:]
+    estado["ultima_presencia"] = ahora
+    estado["desde_presencia"] = None
