@@ -74,4 +74,5 @@ VENTILADOR_ANGULO_B = 150
 VENTILADOR_PASO_MS = 400         # Wokwi: ms entre cada paso del barrido (no bloquea el ciclo)
 DISPAROS_VENTILADOR = 5      # disparos confirmados del PIR que encienden el ventilador...
 VENTANA_VENTILADOR_S = 60    # ...si ocurren dentro de esta ventana (s)
+PRESENCIA_VENTILADOR_S = 30  # o si el PIR lleva este tiempo seguido en alto (presencia continua, s)
 APAGADO_VENTILADOR_S = 30    # se apaga tras este tiempo sin presencia en la Sala (s)

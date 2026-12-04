@@ -107,13 +107,18 @@ while True:
     controlador.procesar_presencia(zonas.sala, irq_cuenta or pir)
 
     # Sala: ventilador. Se enciende con DISPAROS_VENTILADOR disparos confirmados del PIR
-    # en VENTANA_VENTILADOR_S y se apaga tras APAGADO_VENTILADOR_S sin presencia.
+    # en VENTANA_VENTILADOR_S o con PRESENCIA_VENTILADOR_S de presencia continua, y se
+    # apaga tras APAGADO_VENTILADOR_S sin presencia.
     accion = logica.decidir_ventilador(zonas.ventilador, disparo_pir, zonas.sala["presencia"],
                                        actuador_ventilador.esta_encendido(), time.ticks_ms())
-    if accion == "ENCENDER":
+    if accion == "ENCENDER_DISPAROS":
         actuador_ventilador.encender()
         print("[VENTILADOR] Encendido ({} disparos del PIR en {} s)".format(
             config.DISPAROS_VENTILADOR, config.VENTANA_VENTILADOR_S))
+    elif accion == "ENCENDER_PRESENCIA":
+        actuador_ventilador.encender()
+        print("[VENTILADOR] Encendido (presencia continua {} s en la Sala)".format(
+            config.PRESENCIA_VENTILADOR_S))
     elif accion == "APAGAR":
         actuador_ventilador.apagar()
         print("[VENTILADOR] Apagado ({} s sin presencia en la Sala)".format(config.APAGADO_VENTILADOR_S))

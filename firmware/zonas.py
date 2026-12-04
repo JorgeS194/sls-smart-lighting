@@ -20,6 +20,7 @@ hab1 = {"nombre": "HABITACION 1", "bit": config.BIT_HAB1,
 hab2 = {"nombre": "HABITACION 2", "bit": config.BIT_HAB2, "bits_extra": (config.BIT_HAB2_EXTRA,),
         "oscuro": False, "luz": False, "modo": "auto", "manual": False}
 
-# Ventilador de la Sala: tiempos (ticks_ms) de los últimos disparos confirmados del PIR
-# y de la última vez que hubo presencia. Si está encendido lo dice actuador_ventilador.
-ventilador = {"disparos": [], "ultima_presencia": 0}
+# Ventilador de la Sala: tiempos (ticks_ms) de los últimos disparos confirmados del PIR,
+# de la última vez que hubo presencia y de cuándo empezó la presencia continua actual
+# (None si ahora no hay presencia). Si está encendido lo dice actuador_ventilador.
+ventilador = {"disparos": [], "ultima_presencia": 0, "desde_presencia": None}

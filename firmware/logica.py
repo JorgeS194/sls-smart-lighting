@@ -93,12 +93,15 @@ def evaluar_zona_ldr(zona, valor, oscuro=None):
 # ==================== VENTILADOR (Sala) ====================
 def decidir_ventilador(estado, disparo, presencia, encendido, ahora):
     """Sala: decide si el ventilador debe encenderse o apagarse.
-    - Se enciende con DISPAROS_VENTILADOR disparos confirmados del PIR dentro de
-      VENTANA_VENTILADOR_S segundos (los disparos más viejos se descartan).
+    - Se enciende si se cumple cualquiera de los dos criterios:
+      a) DISPAROS_VENTILADOR disparos confirmados del PIR dentro de VENTANA_VENTILADOR_S
+         segundos (los disparos más viejos se descartan), o
+      b) presencia continua: el PIR (ya filtrado) lleva PRESENCIA_VENTILADOR_S segundos
+         seguidos en alto. Cubre el PIR en modo "H", que no da flancos nuevos.
     - Se apaga tras APAGADO_VENTILADOR_S segundos sin presencia en la Sala; cada
-      presencia o disparo nuevo reinicia esa cuenta.
+      presencia o disparo nuevo reinicia esa cuenta (con el PIR en alto no se apaga).
     'estado' es zonas.ventilador; 'encendido' viene de actuador_ventilador.
-    Devuelve "ENCENDER", "APAGAR" o None (sin cambio)."""
+    Devuelve "ENCENDER_DISPAROS", "ENCENDER_PRESENCIA", "APAGAR" o None (sin cambio)."""
     disparos = estado["disparos"]
     if disparo:
         disparos.append(ahora)
@@ -107,10 +110,19 @@ def decidir_ventilador(estado, disparo, presencia, encendido, ahora):
         disparos.pop(0)
     if presencia or disparo:
         estado["ultima_presencia"] = ahora
+    if presencia:
+        if estado["desde_presencia"] is None:
+            estado["desde_presencia"] = ahora   # empieza una presencia continua
+    else:
+        estado["desde_presencia"] = None
     if not encendido:
         if len(disparos) >= config.DISPAROS_VENTILADOR:
             del disparos[:]   # para volver a encenderlo hacen falta disparos nuevos
-            return "ENCENDER"
+            return "ENCENDER_DISPAROS"
+        desde = estado["desde_presencia"]
+        if desde is not None and time.ticks_diff(ahora, desde) >= config.PRESENCIA_VENTILADOR_S * 1000:
+            del disparos[:]
+            return "ENCENDER_PRESENCIA"
         return None
     if time.ticks_diff(ahora, estado["ultima_presencia"]) >= config.APAGADO_VENTILADOR_S * 1000:
         del disparos[:]

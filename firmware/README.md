@@ -57,14 +57,26 @@ cambia es el hardware, según `ENTORNO`:
 | Encendido | El servo barre entre dos ángulos (un paso por llamada a `actualizar()`, con `ticks_ms`, sin `sleep`) | El motor gira |
 | Apagado | Servo en el ángulo de reposo | Pin en el nivel inactivo (también al arrancar) |
 
-**Criterio de activación** (`logica.decidir_ventilador()`, llamado en cada vuelta de `main.py`):
-- Se **enciende** con `DISPAROS_VENTILADOR` (5) disparos **confirmados** del PIR dentro de
+**Criterio de activación** (`logica.decidir_ventilador()`, llamado en cada vuelta de `main.py`).
+Se **enciende** si se cumple cualquiera de los dos:
+- **a) Disparos:** `DISPAROS_VENTILADOR` (5) disparos **confirmados** del PIR dentro de
   `VENTANA_VENTILADOR_S` (60 s). Son los mismos disparos que se registran como `IRQ_PIR`:
   con `PIR_CONFIRMAR_MS` activo, los pulsos no confirmados no cuentan.
-- Se **apaga** tras `APAGADO_VENTILADOR_S` (30 s) sin presencia en la Sala. Cada presencia
-  o disparo nuevo reinicia esa cuenta.
-- La consola solo avisa cuando cambia: `[VENTILADOR] Encendido (5 disparos del PIR en 60 s)`
-  y `[VENTILADOR] Apagado (30 s sin presencia en la Sala)`.
+- **b) Presencia continua:** el PIR (ya filtrado) lleva `PRESENCIA_VENTILADOR_S` (30 s)
+  seguidos en alto.
+
+Se **apaga** tras `APAGADO_VENTILADOR_S` (30 s) sin presencia en la Sala. Cada presencia o
+disparo nuevo reinicia esa cuenta, así que **mientras el PIR siga en alto no se apaga**.
+
+La consola solo avisa cuando cambia, e indica qué criterio lo encendió:
+`[VENTILADOR] Encendido (5 disparos del PIR en 60 s)`,
+`[VENTILADOR] Encendido (presencia continua 30 s en la Sala)` y
+`[VENTILADOR] Apagado (30 s sin presencia en la Sala)`.
+
+> **Jumper del HC-SR501:** en modo **H** (*retrigger*) la salida se queda en alto mientras
+> haya movimiento, así que da un solo flanco; en modo **L** baja tras su tiempo `Tx` y
+> vuelve a subir, dando pulsos repetidos. Con los dos criterios el ventilador funciona en
+> ambos modos: en H por presencia continua (b) y en L por disparos (a).
 
 | Constante (`config.py`) | Valor | Qué hace |
 |---|---|---|
@@ -74,6 +86,7 @@ cambia es el hardware, según `ENTORNO`:
 | `VENTILADOR_PASO_MS` | 400 | Wokwi: ms entre pasos del barrido |
 | `DISPAROS_VENTILADOR` | 5 | Disparos confirmados que lo encienden |
 | `VENTANA_VENTILADOR_S` | 60 | Ventana en la que se cuentan esos disparos |
+| `PRESENCIA_VENTILADOR_S` | 30 | Segundos seguidos con el PIR en alto que también lo encienden |
 | `APAGADO_VENTILADOR_S` | 30 | Segundos sin presencia para apagarlo |
 
 > **Wokwi:** hay que agregar `actuador_ventilador.py` al proyecto (como `filtros.py`).
