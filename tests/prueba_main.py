@@ -55,8 +55,9 @@ def ejecutar(fuente, etiqueta, csv=False, preparar_red=None, distancia_cm=None, 
     pir: función opcional (ciclo -> 0/1) que reemplaza el nivel del PIR y dispara
     la interrupción en cada flanco de subida (sin las dos IRQ fijas del escenario);
     ldr: función opcional (ciclo -> valor del ADC) que reemplaza el escenario del LDR.
-    En ns["_leds"] queda el byte del 74HC595 después de cada pausa."""
-    estado = {"ciclo": 0, "ms": 0, "pines": {}, "log": [], "leds": []}
+    En ns["_leds"] queda el byte del 74HC595 después de cada pausa y en ns["_pwm"],
+    los (ms, duty) que recibió el servo del ventilador."""
+    estado = {"ciclo": 0, "ms": 0, "pines": {}, "log": [], "leds": [], "pwm": []}
     servicio_red = None
 
     # ---- escenario (depende del ciclo) ----
@@ -108,7 +109,16 @@ def ejecutar(fuente, etiqueta, csv=False, preparar_red=None, distancia_cm=None, 
         return -1 if d is None else int(d * 2 / 0.0343)
 
     machine = types.ModuleType("machine")
+    class PWM:
+        """Servo del ventilador: guarda (ms, duty) de cada cambio en estado["pwm"]."""
+        def __init__(self, pin, freq=None):
+            self.pin, self.freq = pin, freq
+
+        def duty_u16(self, d):
+            estado["pwm"].append((estado["ms"], d))
+
     machine.Pin, machine.ADC, machine.time_pulse_us = Pin, ADC, time_pulse_us
+    machine.PWM = PWM
 
     # ---- extensiones MicroPython del modulo time ----
     reloj = types.ModuleType("time")
@@ -159,6 +169,7 @@ def ejecutar(fuente, etiqueta, csv=False, preparar_red=None, distancia_cm=None, 
         except FinPrueba:
             pass
     ns["_leds"] = estado["leds"]
+    ns["_pwm"] = estado["pwm"]
     return buf.getvalue(), ns
 
 

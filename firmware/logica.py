@@ -88,3 +88,31 @@ def evaluar_zona_ldr(zona, valor, oscuro=None):
         zona["luz"] = objetivo
         eventos.append("LUZ_ENCENDIDA" if objetivo else "LUZ_APAGADA")
     return eventos
+
+
+# ==================== VENTILADOR (Sala) ====================
+def decidir_ventilador(estado, disparo, presencia, encendido, ahora):
+    """Sala: decide si el ventilador debe encenderse o apagarse.
+    - Se enciende con DISPAROS_VENTILADOR disparos confirmados del PIR dentro de
+      VENTANA_VENTILADOR_S segundos (los disparos más viejos se descartan).
+    - Se apaga tras APAGADO_VENTILADOR_S segundos sin presencia en la Sala; cada
+      presencia o disparo nuevo reinicia esa cuenta.
+    'estado' es zonas.ventilador; 'encendido' viene de actuador_ventilador.
+    Devuelve "ENCENDER", "APAGAR" o None (sin cambio)."""
+    disparos = estado["disparos"]
+    if disparo:
+        disparos.append(ahora)
+    ventana = config.VENTANA_VENTILADOR_S * 1000
+    while disparos and time.ticks_diff(ahora, disparos[0]) >= ventana:
+        disparos.pop(0)
+    if presencia or disparo:
+        estado["ultima_presencia"] = ahora
+    if not encendido:
+        if len(disparos) >= config.DISPAROS_VENTILADOR:
+            del disparos[:]   # para volver a encenderlo hacen falta disparos nuevos
+            return "ENCENDER"
+        return None
+    if time.ticks_diff(ahora, estado["ultima_presencia"]) >= config.APAGADO_VENTILADOR_S * 1000:
+        del disparos[:]
+        return "APAGAR"
+    return None

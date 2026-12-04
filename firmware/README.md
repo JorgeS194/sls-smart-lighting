@@ -20,7 +20,7 @@ Código MicroPython del ESP32. **Esta carpeta es plana a propósito**: Wokwi web
 | `sensor_ultrasonico.py` | HC-SR04 |
 | `sensor_ldr.py` | LDR |
 | `actuador_leds.py` | 74HC595 |
-| `actuador_ventilador.py` | Servo (Wokwi) / motor 5V con driver (real) |
+| `actuador_ventilador.py` | Ventilador de la Sala: servo en Wokwi / motor DC de 5 V con 2N2222 en la placa real (GPIO25) |
 | `red.py` | WiFi, MQTT y reintentos (Etapa 3) |
 | `mensajes.py` | Arma el JSON de cada mensaje |
 
@@ -42,7 +42,96 @@ teniendo una sola luz (`HABITACION_2`).
 Regla: después de **cada** corte de módulo se prueba en Wokwi que el comportamiento sea idéntico antes de seguir.
 
 `red.py` y `mensajes.py` ya están implementados; la comunicación está desactivada
-por defecto. `actuador_ventilador.py` sigue previsto para la Etapa 3.
+por defecto. `actuador_ventilador.py` está implementado (ver "Ventilador (Sala)").
+
+## Ventilador (Sala)
+
+`actuador_ventilador.py` (diseño de Jorge Sarmiento) ofrece siempre las mismas cuatro
+funciones: `encender()`, `apagar()`, `actualizar()` y `esta_encendido()`. Lo único que
+cambia es el hardware, según `ENTORNO`:
+
+| | Wokwi (`ENTORNO = "wokwi"`) | Placa real (`ENTORNO = "real"`) |
+|---|---|---|
+| Qué hay en GPIO25 | Servo (Wokwi no tiene motores DC) | Base del 2N2222 que maneja el motor DC de 5 V |
+| Señal | PWM de 50 Hz | Digital: nivel activo según `MOTOR_ACTIVO_EN_ALTO` |
+| Encendido | El servo barre entre dos ángulos (un paso por llamada a `actualizar()`, con `ticks_ms`, sin `sleep`) | El motor gira |
+| Apagado | Servo en el ángulo de reposo | Pin en el nivel inactivo (también al arrancar) |
+
+**Criterio de activación** (`logica.decidir_ventilador()`, llamado en cada vuelta de `main.py`):
+- Se **enciende** con `DISPAROS_VENTILADOR` (5) disparos **confirmados** del PIR dentro de
+  `VENTANA_VENTILADOR_S` (60 s). Son los mismos disparos que se registran como `IRQ_PIR`:
+  con `PIR_CONFIRMAR_MS` activo, los pulsos no confirmados no cuentan.
+- Se **apaga** tras `APAGADO_VENTILADOR_S` (30 s) sin presencia en la Sala. Cada presencia
+  o disparo nuevo reinicia esa cuenta.
+- La consola solo avisa cuando cambia: `[VENTILADOR] Encendido (5 disparos del PIR en 60 s)`
+  y `[VENTILADOR] Apagado (30 s sin presencia en la Sala)`.
+
+| Constante (`config.py`) | Valor | Qué hace |
+|---|---|---|
+| `PIN_VENTILADOR` | 25 | Pin del servo (Wokwi) o de la base del transistor (real) |
+| `MOTOR_ACTIVO_EN_ALTO` | True | Real: `True` si el motor gira con el pin en 1 (NPN del lado de tierra) |
+| `VENTILADOR_ANGULO_REPOSO` / `_A` / `_B` | 0 / 30 / 150 | Wokwi: ángulos de reposo y del barrido |
+| `VENTILADOR_PASO_MS` | 400 | Wokwi: ms entre pasos del barrido |
+| `DISPAROS_VENTILADOR` | 5 | Disparos confirmados que lo encienden |
+| `VENTANA_VENTILADOR_S` | 60 | Ventana en la que se cuentan esos disparos |
+| `APAGADO_VENTILADOR_S` | 30 | Segundos sin presencia para apagarlo |
+
+> **Wokwi:** hay que agregar `actuador_ventilador.py` al proyecto (como `filtros.py`).
+> El servo ya está en `wokwi/diagram.json` (PWM → GPIO25).
+
+**Pendiente (fuera de alcance):** publicar el estado del ventilador por MQTT y mostrarlo
+en el dashboard. Cambia el contrato MQTT, así que se decide con el equipo.
+
+### Cableado real (motor DC tipo 130, 3–6 V)
+
+El GPIO **no alimenta** el motor: solo activa el 2N2222, que funciona como interruptor del
+lado de tierra. Nunca conectar el motor directo al pin del ESP32.
+
+```
+ 5V (VIN del ESP32, o fuente aparte con GND común)
+  │
+  ├───────────────┬──────────────────────┐
+  │               │                      │
+  │ (+)       raya│(cátodo)            (+)│
+ ( M )  motor   ──┴──  1N4007          ═══╪═══  C 100–470 µF
+  │ (−)        ──▲──  en inversa         (−)│  (cerca del motor)
+  │               │(ánodo)                 │
+  ├───────────────┘                        │
+  │                                        │
+  C  colector                              │
+  │                                        │
+  B  base ──[ 1 kΩ ]── GPIO25              │
+  │                                        │
+  E  emisor                                │
+  │                                        │
+ GND ──────────────────────────────────────┴──── GND del ESP32 (común)
+```
+
+- **Motor:** entre 5V y el colector del 2N2222.
+- **Diodo 1N4007:** en paralelo con el motor, en inversa: la **raya (cátodo) hacia 5V** y el
+  ánodo hacia el colector. Absorbe el pico de voltaje del motor al apagarse.
+- **2N2222:** base al GPIO25 por la resistencia de 1 kΩ; emisor a GND. Verificar el orden
+  de las patas en la hoja de datos del encapsulado que tengan (en el TO-92 de plástico
+  suele ser E-B-C con la cara plana al frente).
+- **Condensador de 100–470 µF:** entre 5V y GND, cerca del motor, respetando la polaridad
+  (pata larga / `+` a 5V). Amortigua el pico de corriente del arranque.
+- **GND común:** si el motor se alimenta con una fuente aparte, su GND va unido al GND del ESP32.
+
+### Prueba física del ventilador
+1. Con el ESP32 desconectado, armar el circuito y revisar el diodo y la polaridad del condensador.
+2. En `config.py`: `ENTORNO = "real"`. Para probar más rápido se puede bajar
+   `DISPAROS_VENTILADOR` y `APAGADO_VENTILADOR_S` (por ejemplo, 2 y 10).
+3. Mover la mano frente al PIR (después de su calentamiento): en la consola deben aparecer los
+   disparos y, al completar los necesarios, `[VENTILADOR] Encendido`; el motor gira.
+4. Alejarse: tras `APAGADO_VENTILADOR_S` sin presencia aparece `[VENTILADOR] Apagado` y el motor se detiene.
+5. **Si el ESP32 se reinicia al arrancar el motor** (caída de voltaje por el pico de corriente):
+   poner o agrandar el condensador cerca del motor; si sigue, alimentar el motor desde una
+   fuente aparte de 5 V **con GND común**.
+6. **Si el motor gira débil:** el 2N2222 puede no saturar con 1 kΩ (corriente de base ~2,6 mA);
+   probar con 470 Ω (~5,5 mA, todavía seguro para el GPIO).
+7. **Para invertir el sentido del aire:** intercambiar los dos cables del motor (el diodo no se mueve).
+8. **Si el motor queda encendido al revés** (gira cuando debería estar apagado): revisar el
+   cableado; con un NPN del lado de tierra debe ser `MOTOR_ACTIVO_EN_ALTO = True`.
 
 ## Procesamiento local de sensores
 

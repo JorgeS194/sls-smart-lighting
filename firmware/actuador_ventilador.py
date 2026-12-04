@@ -10,7 +10,8 @@
 #
 # Lo único que cambia entre Wokwi y la placa real es el HARDWARE, y eso vive aquí:
 #   Wokwi : servo (no existe un motor DC en Wokwi). Señal PWM de 50 Hz.
-#   Real  : motor DC de 5 V detrás de un transistor NPN. Señal digital 0/1.
+#   Real  : motor DC de 5 V detrás de un transistor NPN. Señal digital: el nivel que
+#           enciende el motor lo fija MOTOR_ACTIVO_EN_ALTO en config.py.
 
 import time
 from machine import Pin, PWM
@@ -54,11 +55,13 @@ if config.ENTORNO == "wokwi":
 else:
     # ---------- MOTOR DC 5 V (placa real) ----------
     # El GPIO NO alimenta el motor: solo maneja la base del transistor (con resistencia).
-    # 1 = transistor conduce = motor gira. 0 = transistor corta = motor parado.
-    _pin = Pin(config.PIN_VENTILADOR, Pin.OUT, value=0)   # arranca apagado
+    # Nivel activo = transistor conduce = motor gira. Nivel inactivo = motor parado.
+    _ACTIVO = 1 if config.MOTOR_ACTIVO_EN_ALTO else 0
+    _INACTIVO = 1 - _ACTIVO
+    _pin = Pin(config.PIN_VENTILADOR, Pin.OUT, value=_INACTIVO)   # arranca apagado
 
     def _salida(encendido):
-        _pin.value(1 if encendido else 0)
+        _pin.value(_ACTIVO if encendido else _INACTIVO)
 
     def _barrido():
         pass   # el motor no necesita nada más: se queda girando solo
