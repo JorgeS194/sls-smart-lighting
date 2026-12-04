@@ -89,10 +89,13 @@ function render() {
   document.querySelectorAll('.mini-bars i').forEach((bar, i) => bar.classList.toggle('lit', i < lights));
   const tarjetas = [...state, fan()];
   $('zone-cards').innerHTML = tarjetas.map(z => card(z)).join(''); $('expanded-zones').innerHTML = tarjetas.map(z => card(z, true)).join('');
+  const ventilador = fan();
+  $('fan-marker').classList.toggle('on', ventilador.luz === true);   // gira solo si está encendido
   document.querySelectorAll('.room').forEach(room => { const z = state.find(z => z.id === room.dataset.room); room.classList.toggle('on', z.luz === true); room.classList.toggle('selected', z.id === selected); room.setAttribute('aria-label', `${z.name}: ${z.luz === null ? 'sin datos' : z.luz ? 'luz encendida' : 'luz apagada'}. Seleccionar`); });
   const zone = state.find(z => z.id === selected);
   $('detail-title').textContent = `${zone.name} · Sensor ${zone.sensor}`;
-  $('detail-text').textContent = `${reading(zone)}${zone.recibido ? ' · Último evento ' + timeLabel(zone.recibido, false) : ' · Esperando datos'}`;
+  $('detail-text').textContent = `${reading(zone)}${zone.recibido ? ' · Último evento ' + timeLabel(zone.recibido, false) : ' · Esperando datos'}`
+    + (zone.id === 'SALA' ? ` · Ventilador: ${reading(ventilador)}${ventilador.luz === null ? '' : ventilador.modo === 'manual' ? ' · Manual' : ' · Automático'}` : '');
   $('detail-tag').textContent = demo ? manual.has(zone.id) ? 'Manual · demo' : 'Automático' : zone.modo === 'manual' ? 'Manual' : 'Automático';
   $('sensor-view').innerHTML = state.map(z => `<div class="sensor-row"><b>${z.name}</b><span>${z.sensor}</span><strong>${h(reading(z))}</strong></div>`).join('');
   $('recent-events').innerHTML = eventTable(filterEvents(events(), '', '').slice(0, 4)); renderHistory();
