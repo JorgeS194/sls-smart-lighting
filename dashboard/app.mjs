@@ -1,9 +1,10 @@
-import { ZONES, LABELS, escapeHTML as h, timeLabel, filterEvents, csv, stateFromEvents, demoEvent, initialDemo, reading, ControlManual } from './model.mjs';
+import { ZONES, FAN, fanState, LABELS, escapeHTML as h, timeLabel, filterEvents, csv, stateFromEvents, demoEvent, initialDemo, reading, ControlManual } from './model.mjs';
 const $ = id => document.getElementById(id);
 const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 let demo = false;
 let demoEvents = initialDemo();
-let real = { zonas: [], eventos: [], total_eventos: 0, actualizado: null, mqtt: { configurado: false, conectado: false } };
+let real = { zonas: [], eventos: [], total_eventos: 0, actualizado: null, ventilador: null, mqtt: { configurado: false, conectado: false } };
+let demoFan = false;
 let backendOK = false;
 let selected = 'SALA';
 let view = 'inicio';
@@ -18,6 +19,8 @@ const headings = {
   conexion: ['Conexión', 'Siempre al tanto', 'Datos locales, conexiones claras y el control en tu ESP32.'],
 };
 const events = () => demo ? demoEvents : real.eventos;
+// El ventilador aparece como una tarjeta más, pero no entra en las estadísticas ni en el plano de luces.
+const fan = () => demo ? { ...FAN, luz: demoFan, modo: manual.has(FAN.id) ? 'manual' : 'auto' } : fanState(real.ventilador);
 function zones() {
   if (demo) return stateFromEvents(demoEvents);
   const fromHistory = stateFromEvents(real.eventos);
@@ -47,8 +50,8 @@ function card(zone, expanded = false) {
   const modo = manualMode ? demo ? 'Manual · demo' : 'Manual' : 'Automático';
   const estado = pendiente ? pendiente.id ? 'Orden enviada · esperando telemetría' : 'Enviando orden…' : error;
   return `<article class="zone-card ${on ? 'on' : ''} ${selected === zone.id ? 'selected' : ''}">
-    <div class="zone-card-top"><button class="zone-title-button" data-select="${zone.id}" aria-label="Ver ${h(zone.name)}">
-      <span class="zone-bulb">${icon('bulb')}</span><span><span class="zone-name">${zone.name}</span>
+    <div class="zone-card-top"><button class="zone-title-button" ${zone.fan ? '' : `data-select="${zone.id}"`} aria-label="${zone.fan ? h(zone.name) : `Ver ${h(zone.name)}`}">
+      <span class="zone-bulb">${icon(zone.fan ? 'fan' : 'bulb')}</span><span><span class="zone-name">${zone.name}</span>
       <span class="zone-subtitle">${zone.sensor} · ${modo}</span></span></button>
       <button class="switch" role="switch" aria-label="${on ? 'Apagar' : 'Encender'} ${h(zone.name)}${demo ? ' en demostración' : ''}"
         aria-checked="${on}" aria-busy="${Boolean(pendiente)}" data-toggle="${zone.id}" ${deshabilitado ? 'disabled' : ''}
@@ -58,7 +61,7 @@ function card(zone, expanded = false) {
       <div class="control-mode"><span>Control ${modo}</span>${demo ? `<button class="auto-button ${manualMode ? 'manual' : ''}" data-auto="${zone.id}">${manualMode ? 'Volver a auto' : 'Auto activo'}</button>` : ''}</div></div>` : ''}
     ${!demo && manualMode ? `<button class="auto-button manual" data-auto="${zone.id}" ${deshabilitado ? 'disabled' : ''}>Volver a automático</button>` : ''}
     ${estado ? `<p class="command-status ${error ? 'command-error' : ''}" role="${error ? 'alert' : 'status'}">${h(estado)}</p>` : ''}
-    <div class="zone-card-bottom"><span class="zone-light-state"><i class="tiny-dot"></i>${unknown ? 'Sin datos' : on ? 'Luz encendida' : 'Luz apagada'}</span><span class="zone-reading">${h(reading(zone))}</span></div></article>`;
+    <div class="zone-card-bottom"><span class="zone-light-state"><i class="tiny-dot"></i>${unknown ? 'Sin datos' : zone.fan ? on ? 'Ventilador encendido' : 'Ventilador apagado' : on ? 'Luz encendida' : 'Luz apagada'}</span><span class="zone-reading">${h(reading(zone))}</span></div></article>`;
 }
 function eventTable(rows, empty = 'Tu hogar aún no tiene eventos') {
   if (!rows.length) return `<div class="empty-state">${icon('activity')}<b>${h(empty)}</b><p>${demo ? 'Prueba los controles de las zonas o cambia los filtros.' : 'Inicia Wokwi y espera las primeras lecturas del receptor MQTT.'}</p></div>`;
@@ -80,11 +83,12 @@ function render() {
   $('stat-connection-note').textContent = demo ? 'Sin conexión a la placa' : !backendOK ? 'Inicia el backend en Python' : real.mqtt.conectado ? fresh ? 'MQTT activo · datos recientes' : 'MQTT activo · sin eventos recientes' : 'Receptor MQTT sin conexión';
   $('connection-dot').className = `tiny-dot ${!demo && real.mqtt.conectado ? 'green-dot' : 'amber-dot'}`;
   $('mode-label').textContent = demo ? 'Modo demostración' : 'Modo conectado';
-  $('notice-text').textContent = demo ? 'Estás explorando una demostración. Los datos y controles son simulados.' : !backendOK ? 'El backend no responde. Los datos mostrados pueden estar desactualizados.' : real.mqtt.conectado && real.mqtt.destino ? 'Puedes controlar las tres luces. El estado se confirma con la telemetría de la placa.' : 'Control remoto no disponible: comprueba la conexión MQTT y el dispositivo destino.';
+  $('notice-text').textContent = demo ? 'Estás explorando una demostración. Los datos y controles son simulados.' : !backendOK ? 'El backend no responde. Los datos mostrados pueden estar desactualizados.' : real.mqtt.conectado && real.mqtt.destino ? 'Puedes controlar las tres luces y el ventilador. El estado se confirma con la telemetría de la placa.' : 'Control remoto no disponible: comprueba la conexión MQTT y el dispositivo destino.';
   $('live-button').textContent = demo ? 'Ver datos reales ↗' : 'Explorar demo ↗';
   document.querySelector('.stat-line').hidden = !demo;
   document.querySelectorAll('.mini-bars i').forEach((bar, i) => bar.classList.toggle('lit', i < lights));
-  $('zone-cards').innerHTML = state.map(z => card(z)).join(''); $('expanded-zones').innerHTML = state.map(z => card(z, true)).join('');
+  const tarjetas = [...state, fan()];
+  $('zone-cards').innerHTML = tarjetas.map(z => card(z)).join(''); $('expanded-zones').innerHTML = tarjetas.map(z => card(z, true)).join('');
   document.querySelectorAll('.room').forEach(room => { const z = state.find(z => z.id === room.dataset.room); room.classList.toggle('on', z.luz === true); room.classList.toggle('selected', z.id === selected); room.setAttribute('aria-label', `${z.name}: ${z.luz === null ? 'sin datos' : z.luz ? 'luz encendida' : 'luz apagada'}. Seleccionar`); });
   const zone = state.find(z => z.id === selected);
   $('detail-title').textContent = `${zone.name} · Sensor ${zone.sensor}`;
@@ -97,7 +101,8 @@ function render() {
 }
 function addDemo(zone, name, value, light) { demoEvents.push(demoEvent(zone, name, value, light, demoEvents.length + 1)); }
 function toggleZone(id) {
-  if (!demo) return enviarOrden(id, zones().find(z => z.id === id)?.luz ? 'apagar' : 'encender'); const zone = zones().find(z => z.id === id); const on = !zone.luz; manual.add(id); addDemo(id, on ? 'LUZ_ENCENDIDA' : 'LUZ_APAGADA', '', on); render(); toast(`${zone.name}: luz ${on ? 'encendida' : 'apagada'} en la demostración.`);
+  if (!demo) return enviarOrden(id, [...zones(), fan()].find(z => z.id === id)?.luz ? 'apagar' : 'encender');
+  if (id === FAN.id) { demoFan = !demoFan; manual.add(id); render(); toast(`Ventilador ${demoFan ? 'encendido' : 'apagado'} en la demostración.`); return; } const zone = zones().find(z => z.id === id); const on = !zone.luz; manual.add(id); addDemo(id, on ? 'LUZ_ENCENDIDA' : 'LUZ_APAGADA', '', on); render(); toast(`${zone.name}: luz ${on ? 'encendida' : 'apagada'} en la demostración.`);
 }
 async function enviarOrden(id, accion) {
   if (control.pendientes.has(id)) return;
@@ -163,16 +168,16 @@ async function poll() {
       eventos: historial.reverse().map(row => ({
         ...row, zona: row.zona.replaceAll('_', ' '), recibido: row.fecha_hora, dispositivo: 'Receptor Python',
       })),
-      total_eventos: estado.lecturas, actualizado: estado.ultima_actualizacion,
+      total_eventos: estado.lecturas, actualizado: estado.ultima_actualizacion, ventilador: estado.ventilador ?? null,
       mqtt: { configurado: salud.mqtt_configurado, conectado: salud.mqtt_conectado, destino: salud.dispositivo_comandos },
     };
     const changed = !backendOK || JSON.stringify(next) !== JSON.stringify(real);
     real = next;
     backendOK = true;
     const pendientesAntes = control.pendientes.size;
-    control.actualizar(zones());
+    control.actualizar([...zones(), fan()]);
     if (changed || pendientesAntes || control.errores.size) render();
-  } catch { backendOK = false; control.actualizar(zones()); render(); }
+  } catch { backendOK = false; control.actualizar([...zones(), fan()]); render(); }
 }
 function clock() { $('local-clock').textContent = new Intl.DateTimeFormat('es-PA', { timeZone: 'America/Panama', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date()); }
 // La demo es determinista e independiente del backend. No genera tráfico MQTT.

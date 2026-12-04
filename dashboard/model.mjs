@@ -3,6 +3,12 @@ export const ZONES = [
   { id: 'HABITACION 1', name: 'Habitación 1', sensor: 'HC-SR04', subtitle: 'Presencia por distancia', unit: 'cm', description: 'Detecta presencia a menos de 100 cm. Apaga la luz tras 5 segundos sin detección.' },
   { id: 'HABITACION 2', name: 'Habitación 2', sensor: 'LDR', subtitle: 'Iluminación ambiental', unit: 'ADC', description: 'Enciende con oscuridad. Usa histéresis alrededor de 2000 ADC para evitar parpadeos.' },
 ];
+// Ventilador de la Sala: se controla igual que una luz, pero no es una zona con sensor ni historial.
+export const FAN = { id: 'VENTILADOR', name: 'Ventilador', sensor: 'Sala', subtitle: 'Ventilador de la Sala', unit: '', fan: true, description: 'En automático se enciende con 5 disparos del PIR en 60 s o con 30 s de presencia continua, y se apaga tras 30 s sin presencia.' };
+// Estado del ventilador con la forma de una zona (luz = encendido) para reutilizar la tarjeta y ControlManual.
+export function fanState(ventilador) {
+  return { ...FAN, luz: ventilador ? ventilador.encendido : null, modo: ventilador?.modo ?? 'auto', orden_id: ventilador?.orden_id ?? null };
+}
 export const LABELS = { IRQ_PIR: 'Interrupción del PIR', PRESENCIA: 'Presencia detectada', SIN_PRESENCIA: 'Sin presencia', OSCURIDAD: 'Oscuridad detectada', LUZ_SUFICIENTE: 'Luz ambiente suficiente', LUZ_ENCENDIDA: 'Luz encendida', LUZ_APAGADA: 'Luz apagada' };
 export function escapeHTML(value) { return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char])); }
 export function timeLabel(date, seconds = true) { return date ? new Intl.DateTimeFormat('es-PA', { timeZone: 'America/Panama', hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}), hour12: false }).format(new Date(date)) : '—'; }
@@ -36,6 +42,7 @@ export function initialDemo(now = Date.now()) {
   return rows.map((r,i) => demoEvent(...r, i+1, now - (rows.length - i) * 16000));
 }
 export function reading(zone) {
+  if (zone.fan) return zone.luz === null || zone.luz === undefined ? 'Sin datos' : zone.luz ? 'Girando' : 'Detenido';
   if (zone.sensor === 'PIR') return zone.presencia === null ? 'Sin datos' : zone.presencia ? 'Movimiento' : 'Sin movimiento';
   return zone.lectura === null || zone.lectura === undefined ? 'Sin lectura' : `${zone.lectura} ${zone.unit}`;
 }
