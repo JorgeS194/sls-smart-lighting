@@ -13,3 +13,6 @@
 .command-status{margin:10px 0;font-size:12px;color:#59654d}
 .command-error{color:#9c332b}
 .switch[aria-busy="true"]{opacity:.55;cursor:wait}
+.fan-halo{fill:#dce3d0;opacity:.6;transition:fill .35s}.fan-disc{fill:#f7f7ef;stroke:#fdfdf5;stroke-width:2}.fan-blades{fill:none;stroke:#a3af95;stroke-width:2.2;stroke-linecap:round;transform-box:fill-box;transform-origin:center}
+.fan-marker.on .fan-halo{fill:#e9c87e;opacity:.35}.fan-marker.on .fan-blades{stroke:#e2ab55;animation:fan-girar 2s linear infinite}@keyframes fan-girar{to{transform:rotate(360deg)}}
+.legend-fan{width:10px;height:10px;fill:none;stroke:#dca650;stroke-width:2.6;stroke-linecap:round}
