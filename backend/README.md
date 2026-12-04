@@ -142,8 +142,14 @@ ejecuta uno de estos lanzadores:
 
 | Lanzador | Uso |
 |---|---|
-| `.\probar-dashboard.cmd` | Abre el dashboard en `http://127.0.0.1:8018/` con telemetría simulada de EMQX. |
+| `.\probar-dashboard.cmd` | Abre el dashboard en `http://127.0.0.1:8018/` para la simulación de Wokwi: las órdenes van a `demo-sala-francesco`. |
+| `.\probar-dashboard.cmd placa` | Igual, pero para la placa real: las órdenes van a `casa-01` (el `MQTT_DISPOSITIVO` del firmware con `ENTORNO = "real"`). |
 | `.\probar-mqtt.cmd` | Inicia el receptor con el broker público de EMQX para datos simulados y la API local en `http://127.0.0.1:8017/`. Al recibir lecturas, las guarda en `backend/datos/historial.csv`. |
+
+Al arrancar, `probar-dashboard.cmd` muestra el modo, el dispositivo de comandos y la URL
+del dashboard. Con cualquier otro argumento muestra cómo se usa y termina sin arrancar nada.
+Los dos modos usan el mismo broker (`broker.emqx.io`) y prefijo, y el mismo puerto local
+(8018), así que no se pueden abrir a la vez: detén uno antes de iniciar el otro.
 
 Deja la terminal abierta durante la prueba. Pulsa Ctrl+C para detener el receptor.
 
