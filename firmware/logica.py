@@ -128,3 +128,25 @@ def decidir_ventilador(estado, disparo, presencia, encendido, ahora):
         del disparos[:]
         return "APAGAR"
     return None
+
+
+def decidir_ventilador_distancia(estado, distancia, encendido, ahora):
+    """Modo "ultrasonico": decide el ventilador con el HC-SR04 de la Habitación 1.
+    - Se enciende si la distancia (ya filtrada) es <= DISTANCIA_VENTILADOR_US_CM.
+    - Se apaga cuando pasan APAGADO_VENTILADOR_US_S segundos SEGUIDOS sin un objeto
+      tan cerca (más lejos o sin eco); si el objeto vuelve, la cuenta se reinicia.
+    'estado' es zonas.ventilador (usa "lejos_desde"); 'encendido' viene de actuador_ventilador.
+    Devuelve "ENCENDER_DISTANCIA", "APAGAR_DISTANCIA" o None (sin cambio)."""
+    cerca = distancia is not None and distancia <= config.DISTANCIA_VENTILADOR_US_CM
+    if cerca:
+        estado["lejos_desde"] = None
+        return None if encendido else "ENCENDER_DISTANCIA"
+    if not encendido:
+        estado["lejos_desde"] = None
+        return None
+    if estado["lejos_desde"] is None:
+        estado["lejos_desde"] = ahora      # empieza la cuenta sin objeto cercano
+    if time.ticks_diff(ahora, estado["lejos_desde"]) >= config.APAGADO_VENTILADOR_US_S * 1000:
+        estado["lejos_desde"] = None
+        return "APAGAR_DISTANCIA"
+    return None

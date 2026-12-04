@@ -2,8 +2,9 @@
 
 Comprueba que Wokwi (servo) y real (motor DC) cumplen el MISMO contrato
 (encender / apagar / actualizar / esta_encendido) aunque por dentro hagan
-cosas muy distintas con el pin, y prueba el criterio de activación de
-logica.decidir_ventilador() y su integración con el main.py real.
+cosas muy distintas con el pin, y prueba los dos criterios de activación
+(modo "pir": logica.decidir_ventilador(); modo "ultrasonico":
+logica.decidir_ventilador_distancia()) y su integración con el main.py real.
 
 Cada prueba restaura `time`, `sys.modules` (machine, config, actuador_ventilador)
 y `sys.path` al terminar, así que no afecta a las demás pruebas.
@@ -278,32 +279,134 @@ class Criterio(unittest.TestCase):
         self.assertEqual(acciones, [(20000, "ENCENDER_DISPAROS"), (nueva + 30000, "APAGAR")])
 
 
+# ==================== CRITERIO MODO "ultrasonico" (logica.py) ====================
+class CriterioDistancia(unittest.TestCase):
+    """decidir_ventilador_distancia() con el config.py real: <= 10 cm enciende y
+    5 s seguidos sin objeto cercano apagan. Una vuelta = 100 ms."""
+
+    def setUp(self):
+        parche = patch.object(time, "ticks_diff", lambda a, b: a - b, create=True)
+        parche.start()
+        self.addCleanup(parche.stop)
+        c = logica.config
+        self.assertEqual((c.MODO_VENTILADOR, c.DISTANCIA_VENTILADOR_US_CM, c.APAGADO_VENTILADOR_US_S),
+                         ("ultrasonico", 10, 5))
+
+    @staticmethod
+    def simular(distancia, hasta=30000):
+        """distancia(t): cm medidos en el instante t (ms) o None (sin eco).
+        Devuelve [(t, accion)] con cada cambio del ventilador."""
+        estado = {"disparos": [], "ultima_presencia": 0, "desde_presencia": None, "lejos_desde": None}
+        encendido, acciones = False, []
+        for t in range(0, hasta + 1, 100):
+            accion = logica.decidir_ventilador_distancia(estado, distancia(t), encendido, t)
+            if accion:
+                acciones.append((t, accion))
+                encendido = accion == "ENCENDER_DISTANCIA"
+        return acciones
+
+    def test_lejos_o_sin_eco_no_enciende(self):
+        self.assertEqual(self.simular(lambda t: 50.0), [])
+        self.assertEqual(self.simular(lambda t: None), [])
+
+    def test_10_cm_justos_enciende(self):
+        self.assertEqual(self.simular(lambda t: 10.0)[0], (0, "ENCENDER_DISTANCIA"))
+
+    def test_10_1_cm_no_enciende(self):
+        self.assertEqual(self.simular(lambda t: 10.1), [])
+
+    def test_led_verde_no_basta(self):
+        # 50 cm enciende el LED verde (< DISTANCIA_PRESENCIA) pero no el ventilador.
+        self.assertTrue(logica.hay_presencia_distancia(50.0))
+        self.assertEqual(self.simular(lambda t: 50.0), [])
+
+    def test_se_apaga_a_los_5_s_sin_objeto_cercano(self):
+        acciones = self.simular(lambda t: 8.0 if t < 2000 else 40.0)
+        self.assertEqual(acciones, [(0, "ENCENDER_DISTANCIA"), (2000 + 5000, "APAGAR_DISTANCIA")])
+
+    def test_4_9_s_lejos_no_apaga(self):
+        # Se aleja 4,9 s y vuelve: sigue encendido.
+        acciones = self.simular(lambda t: 40.0 if 2000 <= t < 6900 else 8.0, hasta=20000)
+        self.assertEqual(acciones, [(0, "ENCENDER_DISTANCIA")])
+
+    def test_si_vuelve_el_objeto_la_cuenta_se_reinicia(self):
+        # Lejos 3 s, cerca otra vez en 5 s, lejos desde 6 s: apaga a los 11 s, no a los 7 s.
+        acciones = self.simular(lambda t: 8.0 if t < 2000 or 5000 <= t < 6000 else 40.0)
+        self.assertEqual(acciones, [(0, "ENCENDER_DISTANCIA"), (6000 + 5000, "APAGAR_DISTANCIA")])
+
+    def test_sin_eco_cuenta_como_lejos(self):
+        acciones = self.simular(lambda t: 8.0 if t < 2000 else None)
+        self.assertEqual(acciones[-1], (7000, "APAGAR_DISTANCIA"))
+
+    def test_puede_volver_a_encender_tras_apagarse(self):
+        acciones = self.simular(lambda t: 8.0 if t < 1000 or t >= 10000 else 40.0)
+        self.assertEqual(acciones, [(0, "ENCENDER_DISTANCIA"), (6000, "APAGAR_DISTANCIA"),
+                                    (10000, "ENCENDER_DISTANCIA")])
+
+
 # ==================== INTEGRACIÓN CON main.py ====================
 class IntegracionMain(unittest.TestCase):
-    """main.py real con el ESP32 simulado: mensajes y servo de Wokwi."""
+    """main.py real con el ESP32 simulado, en modo "pir": mensajes y servo de Wokwi."""
 
-    def correr(self, pir, ciclos):
+    def correr(self, pir, ciclos, modo="pir", distancia_cm=None):
         with open(os.path.join(CARPETA_FIRMWARE, "main.py"), encoding="utf-8") as f:
             fuente = f.read()
-        salida, ns = prueba_main.ejecutar(fuente, "main.py", pir=pir, ciclos=ciclos)
-        return [l for l in salida.splitlines() if l.startswith("[VENTILADOR]")], ns["_pwm"]
+        # Fija el modo sin tocar config.py: el simulador importa un config nuevo en cada corrida.
+        fuente = "import config\nconfig.MODO_VENTILADOR = {!r}\n".format(modo) + fuente
+        salida, ns = prueba_main.ejecutar(fuente, "main.py", pir=pir, ciclos=ciclos,
+                                          distancia_cm=distancia_cm)
+        lineas = [l for l in salida.splitlines() if l.startswith("[VENTILADOR]")]
+        return lineas[1:], ns["_pwm"], lineas[0]   # lineas[0]: aviso del modo al iniciar
+
+    def test_avisa_el_modo_al_iniciar(self):
+        self.assertEqual(self.correr(lambda c: 0, 5)[2],
+                         "[VENTILADOR] Modo pir: disparos o presencia continua en la Sala")
+        self.assertEqual(self.correr(lambda c: 0, 5, modo="ultrasonico")[2],
+                         "[VENTILADOR] Modo ultrasonico: objeto a <= 10 cm en la Habitacion 1")
+        self.assertEqual(self.correr(lambda c: 0, 5, modo="otro")[2],
+                         "[VENTILADOR] MODO_VENTILADOR desconocido ('otro'): ventilador desactivado")
 
     def test_cinco_pulsos_encienden_y_el_servo_barre(self):
         pir = lambda c: int(any(a <= c < a + 10 for a in (20, 70, 120, 170, 220)))
-        lineas, pwm = self.correr(pir, 700)
+        lineas, pwm, _ = self.correr(pir, 700)
         self.assertEqual(lineas, ["[VENTILADOR] Encendido (5 disparos del PIR en 60 s)",
                                   "[VENTILADOR] Apagado (30 s sin presencia en la Sala)"])
         self.assertEqual({d for _, d in pwm}, {1638, 2729, 7097})   # reposo, 30° y 150°
         self.assertEqual(pwm[-1][1], 1638)                           # termina en reposo
 
     def test_presencia_continua_enciende_y_no_se_apaga_mientras_siga(self):
-        lineas, pwm = self.correr(lambda c: int(20 <= c < 920), 1300)
+        lineas, pwm, _ = self.correr(lambda c: int(20 <= c < 920), 1300)
         self.assertEqual(lineas, ["[VENTILADOR] Encendido (presencia continua 30 s en la Sala)",
                                   "[VENTILADOR] Apagado (30 s sin presencia en la Sala)"])
         encendido = next(t for t, d in pwm if d != 1638)
         apagado = pwm[-1][0]
         self.assertEqual(encendido, 31960)       # PIR en alto desde 1,96 s + 30 s
         self.assertEqual(apagado, 121860)        # PIR baja tras 91,86 s + 30 s
+
+    def test_modo_ultrasonico_objeto_cercano_enciende_y_se_apaga_a_los_5_s(self):
+        # Objeto a 8 cm entre los ciclos 20 y 99; antes y después, a 50 cm (LED verde sí, ventilador no).
+        lineas, pwm, _ = self.correr(lambda c: 0, 300, modo="ultrasonico",
+                                     distancia_cm=lambda c: 8.0 if 20 <= c < 100 else 50.0)
+        self.assertEqual(lineas, ["[VENTILADOR] Encendido (objeto a 8.0 cm <= 10 cm)",
+                                  "[VENTILADOR] Apagado (sin objeto cercano por 5 s)"])
+        encendido = next(t for t, d in pwm if d != 1638)
+        self.assertEqual(encendido, 2160)        # la mediana de 5 lecturas ya da 8 cm
+        self.assertEqual(pwm[-1], (15160, 1638)) # la mediana vuelve a 50 cm a los 10,16 s + 5 s
+
+    def test_modo_ultrasonico_a_50_cm_no_enciende(self):
+        lineas, pwm, _ = self.correr(lambda c: 0, 300, modo="ultrasonico",
+                                     distancia_cm=lambda c: 50.0)
+        self.assertEqual(lineas, [])
+        self.assertEqual(pwm, [(0, 1638)])       # el servo queda en reposo
+
+    def test_modo_pir_ignora_el_ultrasonico(self):
+        lineas, _, _ = self.correr(lambda c: 0, 300, modo="pir", distancia_cm=lambda c: 5.0)
+        self.assertEqual(lineas, [])
+
+    def test_modo_ultrasonico_ignora_el_pir(self):
+        pir = lambda c: int(any(a <= c < a + 10 for a in (20, 70, 120, 170, 220)))
+        lineas, _, _ = self.correr(pir, 700, modo="ultrasonico", distancia_cm=lambda c: 50.0)
+        self.assertEqual(lineas, [])
 
 
 if __name__ == "__main__":
