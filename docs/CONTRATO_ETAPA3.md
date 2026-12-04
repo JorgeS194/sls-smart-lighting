@@ -36,6 +36,20 @@ son obligatorios para aportar dos lecturas por mensaje. Distancia es opcional;
 - `luces`: booleanos por zona canónica, según el estado aplicado por el controlador.
 - `sesion`: identificador nuevo por arranque; `secuencia`: entero positivo creciente dentro de la sesión.
 - `intervalo_ms`: entero positivo; configurar el monitor con el mismo intervalo nominal.
+- `modos` y `ordenes`: solo las tres zonas de luz (`SALA`, `HABITACION_1`, `HABITACION_2`).
+  El receptor rechaza la instantánea si traen otra clave.
+- `ventilador` (opcional, agregado con el ventilador de la Sala): estado del ventilador,
+  **aparte** de `luces`, `modos` y `ordenes`:
+
+  ```json
+  "ventilador":{"encendido":true,"modo":"manual","orden_id":"3f2c..."}
+  ```
+
+  `encendido` booleano, `modo` `auto` o `manual`, y `orden_id` el identificador de la
+  última orden al ventilador ya aplicada (o `null`). Si no viene (firmware sin
+  ventilador), la instantánea sigue siendo válida; si viene mal formado, se rechaza
+  la instantánea completa, igual que con `modos` y `ordenes`. No se guarda en el
+  historial ni en el CSV.
 
 El receptor valida la instantánea completa antes de guardar. Registra una fila
 por lectura válida en el CSV con encabezado y conserva la API de Abrahan. Los
@@ -70,7 +84,21 @@ eventos individuales no reinician ese reloj. Registrar solo transiciones en
 ```
 
 Conservar el formato de órdenes del backend: identificador, zona canónica y
-acción. La primera implementación admitirá `apagar` y `auto`: el primero mantiene
+acción. Además de las tres zonas de luz, `zona` admite `VENTILADOR` (el ventilador de
+la Sala), con las mismas acciones `encender`, `apagar` y `auto`:
+
+```json
+{"id":"cmd-02","zona":"VENTILADOR","accion":"encender"}
+```
+
+En modo manual el ventilador queda como lo ordena el dashboard y el criterio del
+PIR no lo cambia; `auto` le devuelve el control automático. Su confirmación llega
+en `ventilador.orden_id` de la telemetría, no en `ordenes`.
+
+**Compatibilidad de estos agregados:** un receptor anterior ignora el campo
+`ventilador`; un firmware anterior rechaza en consola la orden a `VENTILADOR` sin
+cambiar nada, y con un receptor nuevo el dashboard muestra el ventilador "Sin datos".
+Las órdenes y la telemetría de las luces no cambian. La primera implementación admitirá `apagar` y `auto`: el primero mantiene
 apagada la zona en modo manual; el segundo restablece su control automático.
 Rechazar tipos, zonas o acciones no soportadas en consola, sin cambiar el estado.
 Aplicar las órdenes desde el ciclo de control; el hilo MQTT solo las entrega.

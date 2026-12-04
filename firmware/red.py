@@ -56,7 +56,7 @@ class ServicioRed:
             accion = orden.get("accion")
             zona = orden.get("zona")
             if (not isinstance(zona, str)
-                    or zona not in ("SALA", "HABITACION_1", "HABITACION_2")
+                    or zona not in ("SALA", "HABITACION_1", "HABITACION_2", "VENTILADOR")
                     or accion not in ("encender", "apagar", "auto")):
                 raise ValueError("zona o acción no admitida")
         except (ValueError, UnicodeError) as error:
@@ -73,7 +73,8 @@ class ServicioRed:
             zona = next(iter(self.ordenes))
             return self.ordenes.pop(zona)
 
-    def muestrear(self, pir, ldr, distancia, sala, hab1, hab2, modos=None, ordenes=None):
+    def muestrear(self, pir, ldr, distancia, sala, hab1, hab2, modos=None, ordenes=None,
+                  ventilador=None):
         ahora = time.ticks_ms()
         if ordenes:
             self.confirmadas.update(ordenes)
@@ -83,7 +84,7 @@ class ServicioRed:
         self.secuencia += 1
         luces = {"SALA": sala, "HABITACION_1": hab1, "HABITACION_2": hab2}
         dato = mensajes.telemetria(self.sesion, self.secuencia, pir, ldr, distancia, luces,
-                                  modos, self.confirmadas)
+                                  modos, self.confirmadas, ventilador)
         with self.candado:
             # Durante una caída solo interesa conservar la lectura más reciente.
             self.instantanea = dato
@@ -234,9 +235,9 @@ def encolar(zona, evento, valor="", luz=None):
         _servicio.encolar(zona, evento, valor, luz)
 
 
-def muestrear(pir, ldr, distancia, sala, hab1, hab2, modos=None, ordenes=None):
+def muestrear(pir, ldr, distancia, sala, hab1, hab2, modos=None, ordenes=None, ventilador=None):
     if _servicio is not None:
-        _servicio.muestrear(pir, ldr, distancia, sala, hab1, hab2, modos, ordenes)
+        _servicio.muestrear(pir, ldr, distancia, sala, hab1, hab2, modos, ordenes, ventilador)
 
 
 def tomar_orden():

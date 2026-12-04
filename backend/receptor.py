@@ -3,6 +3,8 @@ import json
 import math
 
 SENSORES = {"SALA": "PIR", "HABITACION_1": "HC-SR04", "HABITACION_2": "LDR"}
+# Destino de órdenes que no es una zona con sensor: no tiene lecturas ni historial.
+VENTILADOR = "VENTILADOR"
 EVENTOS = {"PRESENCIA", "SIN_PRESENCIA", "MUY_CERCA", "OSCURIDAD",
            "OSCURO", "CLARO", "LUZ_SUFICIENTE", "LUZ_ENCENDIDA",
            "LUZ_APAGADA", "ENCENDER_LUZ", "APAGAR_LUZ", "LECTURA", "IRQ_PIR"}
@@ -91,6 +93,7 @@ def validar_instantanea(payload, dispositivo):
             zona not in SENSORES or not isinstance(identificador, str) or not identificador.strip()
             for zona, identificador in ordenes.items()):
         raise ValueError("Confirmaciones de órdenes inválidas")
+    validar_ventilador(mensaje.get("ventilador"))
     filas = []
     for zona, campo in (("SALA", "pir"), ("HABITACION_1", "distancia_cm"),
                         ("HABITACION_2", "ldr_adc")):
@@ -101,6 +104,22 @@ def validar_instantanea(payload, dispositivo):
             dato["evento"] = "LUZ_ENCENDIDA" if dato["luz"] else "LUZ_APAGADA"
         filas.append(validar_mensaje(dato))
     return filas
+
+
+def validar_ventilador(ventilador):
+    """Campo opcional "ventilador" de la telemetría v2: None si no viene (firmware
+    sin ventilador); si viene, {"encendido": bool, "modo": "auto"|"manual",
+    "orden_id": texto o None}. Devuelve una copia validada."""
+    if ventilador is None:
+        return None
+    if (not isinstance(ventilador, dict)
+            or type(ventilador.get("encendido")) is not bool
+            or ventilador.get("modo") not in ("auto", "manual")):
+        raise ValueError("Estado del ventilador inválido")
+    orden_id = ventilador.get("orden_id")
+    if orden_id is not None and (not isinstance(orden_id, str) or not orden_id.strip()):
+        raise ValueError("Confirmación de orden del ventilador inválida")
+    return {"encendido": ventilador["encendido"], "modo": ventilador["modo"], "orden_id": orden_id}
 
 
 def validar_disponibilidad(payload, dispositivo):
@@ -118,7 +137,7 @@ def validar_comando(mensaje):
     if not isinstance(mensaje, dict):
         raise ValueError("El comando debe ser un objeto")
     zona, accion = mensaje.get("zona"), mensaje.get("accion")
-    if not isinstance(zona, str) or zona not in SENSORES:
+    if not isinstance(zona, str) or (zona not in SENSORES and zona != VENTILADOR):
         raise ValueError("Zona inválida")
     if accion not in ("encender", "apagar", "auto"):
         raise ValueError("accion debe ser encender, apagar o auto")

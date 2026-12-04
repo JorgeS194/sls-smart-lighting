@@ -201,3 +201,69 @@ test('la interfaz muestra el timeout y conserva el interruptor confirmado', asyn
   assert.match(ui.element('zone-cards').innerHTML, /aria-checked="false" aria-busy="false"/);
   assert.equal(ui.zones()[0].luz, false);
 });
+
+// ==================== Ventilador ====================
+import { FAN, fanState, reading } from '../dashboard/model.mjs';
+const tarjetaVentilador = html => html.split('<article').at(-1);
+
+test('fanState adapta el estado del backend a la forma de una zona', () => {
+  assert.deepEqual({ luz: fanState(null).luz, modo: fanState(null).modo, orden_id: fanState(null).orden_id },
+    { luz: null, modo: 'auto', orden_id: null });
+  const encendido = fanState({ encendido: true, modo: 'manual', orden_id: 'v1' });
+  assert.equal(encendido.id, FAN.id);
+  assert.deepEqual([encendido.luz, encendido.modo, encendido.orden_id], [true, 'manual', 'v1']);
+  assert.equal(reading(encendido), 'Girando');
+  assert.equal(reading(fanState({ encendido: false, modo: 'auto' })), 'Detenido');
+  assert.equal(reading(fanState(null)), 'Sin datos');
+});
+
+test('la orden al ventilador se envía como zona VENTILADOR y se confirma con la telemetría', async () => {
+  const enviados = [];
+  const control = new ControlManual(async (ruta, opciones) => {
+    enviados.push(JSON.parse(opciones.body));
+    return { status: 202, json: async () => ({ comando: { id: 'v1' } }) };
+  });
+  assert.equal(await control.ordenar('VENTILADOR', 'encender'), true);
+  assert.deepEqual(enviados, [{ zona: 'VENTILADOR', accion: 'encender' }]);
+  control.actualizar([fanState({ encendido: false, modo: 'manual', orden_id: 'v1' })]);
+  assert.equal(control.pendientes.size, 1);
+  control.actualizar([fanState({ encendido: true, modo: 'manual', orden_id: 'v1' })]);
+  assert.equal(control.pendientes.size, 0);
+});
+
+test('una orden pendiente del ventilador no bloquea la de una luz ni al revés', async () => {
+  const control = new ControlManual(() => new Promise(() => {}));
+  control.ordenar('VENTILADOR', 'encender');
+  control.ordenar('SALA', 'apagar');
+  assert.deepEqual([...control.pendientes.keys()], ['VENTILADOR', 'SALA']);
+  assert.equal(await control.ordenar('VENTILADOR', 'apagar'), false);
+});
+
+test('la tarjeta del ventilador funciona igual que las luces y sin tocarlas', async () => {
+  const ui = interfaz();
+  await ui.poll();
+  let tarjeta = tarjetaVentilador(ui.element('zone-cards').innerHTML);
+  assert.match(tarjeta, /Sin datos/);
+  assert.match(tarjeta, /data-toggle="VENTILADOR"[^>]*disabled/);
+  ui.state.ventilador = { encendido: false, modo: 'auto', orden_id: null };
+  await ui.poll();
+  tarjeta = tarjetaVentilador(ui.element('zone-cards').innerHTML);
+  assert.match(tarjeta, /Ventilador apagado/);
+  assert.match(tarjeta, /Sala · Automático/);
+  const lucesAntes = ui.zones().map(z => [z.id, z.luz, z.modo]);
+  ui.click('data-toggle', 'VENTILADOR');
+  assert.deepEqual(ui.requests, [{ zona: 'VENTILADOR', accion: 'encender' }]);
+  assert.match(tarjetaVentilador(ui.element('zone-cards').innerHTML), /Enviando orden/);
+  ui.responder({ status: 202, json: async () => ({ comando: { id: 'v1' } }) });
+  await new Promise(resolve => setImmediate(resolve));
+  ui.state.ventilador = { encendido: true, modo: 'manual', orden_id: 'v1' };
+  await ui.poll();
+  tarjeta = tarjetaVentilador(ui.element('zone-cards').innerHTML);
+  assert.match(tarjeta, /Ventilador encendido/);
+  assert.match(tarjeta, /Volver a automático/);
+  assert.equal(ui.control.pendientes.size, 0);
+  assert.deepEqual(ui.zones().map(z => [z.id, z.luz, z.modo]), lucesAntes);
+  ui.click('data-toggle', 'SALA');
+  assert.deepEqual(ui.requests.at(-1), { zona: 'SALA', accion: 'encender' });
+  assert.equal(ui.requests.filter(r => r.zona === 'VENTILADOR').length, 1);
+});
