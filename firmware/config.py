@@ -72,7 +72,15 @@ VENTILADOR_ANGULO_REPOSO = 0     # Wokwi: ángulo del servo con el ventilador ap
 VENTILADOR_ANGULO_A = 30         # Wokwi: extremos del barrido mientras está encendido
 VENTILADOR_ANGULO_B = 150
 VENTILADOR_PASO_MS = 400         # Wokwi: ms entre cada paso del barrido (no bloquea el ciclo)
-DISPAROS_VENTILADOR = 5      # disparos confirmados del PIR que encienden el ventilador...
-VENTANA_VENTILADOR_S = 60    # ...si ocurren dentro de esta ventana (s)
-PRESENCIA_VENTILADOR_S = 30  # o si el PIR lleva este tiempo seguido en alto (presencia continua, s)
-APAGADO_VENTILADOR_S = 30    # se apaga tras este tiempo sin presencia en la Sala (s)
+# Qué sensor decide el ventilador:
+#   "ultrasonico": HC-SR04 de la Habitación 1 (objeto cercano, ver DISTANCIA_VENTILADOR_US_CM)
+#   "pir"        : PIR de la Sala (disparos o presencia continua)
+MODO_VENTILADOR = "ultrasonico"
+# --- modo "pir" ---
+DISPAROS_VENTILADOR = 5      # modo "pir": disparos confirmados del PIR que encienden el ventilador...
+VENTANA_VENTILADOR_S = 60    # modo "pir": ...si ocurren dentro de esta ventana (s)
+PRESENCIA_VENTILADOR_S = 30  # modo "pir": o si el PIR lleva este tiempo seguido en alto (presencia continua, s)
+APAGADO_VENTILADOR_S = 30    # modo "pir": se apaga tras este tiempo sin presencia en la Sala (s)
+# --- modo "ultrasonico" ---
+DISTANCIA_VENTILADOR_US_CM = 10  # modo "ultrasonico": se enciende si el HC-SR04 mide <= esta distancia (cm)
+APAGADO_VENTILADOR_US_S = 5      # modo "ultrasonico": se apaga tras este tiempo seguido sin objeto tan cerca (s)
