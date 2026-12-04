@@ -138,8 +138,13 @@ La consola solo avisa cuando cambia, e indica qué criterio lo encendió:
 > **Wokwi:** hay que agregar `actuador_ventilador.py` al proyecto (como `filtros.py`).
 > El servo ya está en `wokwi/diagram.json` (PWM → GPIO25).
 
-**Pendiente (fuera de alcance):** publicar el estado del ventilador por MQTT y mostrarlo
-en el dashboard. Cambia el contrato MQTT, así que se decide con el equipo.
+**Control desde el dashboard:** el ventilador se maneja igual que las luces (Encender,
+Apagar y Automático). La orden llega con `zona = "VENTILADOR"`; en modo manual el
+ventilador queda como lo ordena el dashboard y el criterio del PIR no lo cambia hasta
+volver a "Automático", que reinicia el conteo (`logica.reiniciar_ventilador()`). La
+telemetría publica `"ventilador": {"encendido", "modo", "orden_id"}` aparte de las
+luces; el dashboard lo muestra en su tarjeta y en el plano de la Sala. El contrato está
+en `docs/CONTRATO_ETAPA3.md`.
 
 ### Cableado real (motor DC tipo 130, 3–6 V)
 
