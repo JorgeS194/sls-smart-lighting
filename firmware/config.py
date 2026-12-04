@@ -64,3 +64,15 @@ BIT_SALA = 7   # Q7 -> LED rojo
 BIT_HAB1 = 6   # Q6 -> LED verde
 BIT_HAB2 = 5   # Q5 -> LED azul
 BIT_HAB2_EXTRA = 4   # Q4 -> LED amarillo: segunda luz de la Habitación 2 (se enciende junto con Q5)
+
+# ==================== VENTILADOR (Sala) ====================
+PIN_VENTILADOR = 25          # Wokwi: PWM del servo | real: base del 2N2222 (a través de 1 kΩ)
+MOTOR_ACTIVO_EN_ALTO = True  # real: True si el motor gira con el pin en 1 (NPN del lado de tierra)
+VENTILADOR_ANGULO_REPOSO = 0     # Wokwi: ángulo del servo con el ventilador apagado
+VENTILADOR_ANGULO_A = 30         # Wokwi: extremos del barrido mientras está encendido
+VENTILADOR_ANGULO_B = 150
+VENTILADOR_PASO_MS = 400         # Wokwi: ms entre cada paso del barrido (no bloquea el ciclo)
+DISPAROS_VENTILADOR = 5      # disparos confirmados del PIR que encienden el ventilador...
+VENTANA_VENTILADOR_S = 60    # ...si ocurren dentro de esta ventana (s)
+PRESENCIA_VENTILADOR_S = 30  # o si el PIR lleva este tiempo seguido en alto (presencia continua, s)
+APAGADO_VENTILADOR_S = 30    # se apaga tras este tiempo sin presencia en la Sala (s)

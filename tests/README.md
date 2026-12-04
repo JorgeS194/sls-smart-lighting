@@ -57,6 +57,18 @@ Q0-Q3 siguen apagados.
 python -m unittest tests.test_firmware_ldr_dos_leds -v
 ```
 
+## prueba_ventilador.py
+Ventilador de la Sala, a partir de la prueba de Jorge Sarmiento: mismo contrato en Wokwi
+(servo con PWM de 50 Hz y barrido) y en la placa real (salida digital con
+`MOTOR_ACTIVO_EN_ALTO` True y False), barrido sin bloquear, criterio de
+`logica.decidir_ventilador()` (5 disparos en 60 s, 30 s de presencia continua, apagado a
+los 30 s sin presencia) e integración con el `main.py` real. Cada prueba restaura `time`,
+`sys.modules` y `sys.path`.
+
+```bash
+python tests/prueba_ventilador.py
+```
+
 ## Convención
 - Un archivo por área: `test_firmware_*.py`, `test_backend_*.py`.
 - Cada prueba indica el requerimiento que verifica (RF-xx / RNF-xx) para alimentar la tabla de verificación del informe final.

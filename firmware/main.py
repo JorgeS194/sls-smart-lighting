@@ -8,6 +8,7 @@ import sensor_ldr
 import sensor_ultrasonico
 import filtros
 import actuador_leds
+import actuador_ventilador
 import historial
 import red
 
@@ -21,6 +22,7 @@ import red
 #   zonas.py               -> estado de cada zona (zonas.sala, zonas.hab1, zonas.hab2)
 #   controlador.py         -> ejecuta los eventos (procesar_presencia(), procesar_ldr())
 #   actuador_leds.py       -> 74HC595 (poner(bit, encendido), apagar_todos())
+#   actuador_ventilador.py -> ventilador: servo en Wokwi, motor DC en la placa real
 #   historial.py           -> historial de eventos y CSV (registrar_evento())
 #   red.py                 -> cola de eventos y WiFi/MQTT en otro hilo
 #   mensajes.py            -> contrato JSON de eventos (usado por red.py)
@@ -73,6 +75,7 @@ while True:
         hubo_irq = False
     else:
         hubo_irq = sensor_pir.hubo_interrupcion()   # True una sola vez por interrupción
+    disparo_pir = False   # True si en esta vuelta se registró un disparo confirmado (ventilador)
     if not calentando and not pir_listo:
         print("[SALA] PIR listo")
         pir_listo = True
@@ -80,11 +83,13 @@ while True:
     pir = confirmacion_pir.actualizar(nivel_pir, time.ticks_ms())
     if hubo_irq and config.PIR_CONFIRMAR_MS == 0:
         registrar_irq_pir()        # sin confirmación: cada interrupción se registra, como antes
+        disparo_pir = True
     elif hubo_irq:
         irq_pendiente = True       # con confirmación: se registra solo si el pulso se confirma
     if irq_pendiente and pir:
         irq_pendiente = False
         registrar_irq_pir()
+        disparo_pir = True
     elif irq_pendiente and not nivel_pir:
         irq_pendiente = False      # pulso no confirmado: solo se cuenta localmente
         pir_descartados += 1
@@ -100,6 +105,24 @@ while True:
     # con confirmación, solo cuenta el nivel sostenido.
     irq_cuenta = hubo_irq and config.PIR_CONFIRMAR_MS == 0
     controlador.procesar_presencia(zonas.sala, irq_cuenta or pir)
+
+    # Sala: ventilador. Se enciende con DISPAROS_VENTILADOR disparos confirmados del PIR
+    # en VENTANA_VENTILADOR_S o con PRESENCIA_VENTILADOR_S de presencia continua, y se
+    # apaga tras APAGADO_VENTILADOR_S sin presencia.
+    accion = logica.decidir_ventilador(zonas.ventilador, disparo_pir, zonas.sala["presencia"],
+                                       actuador_ventilador.esta_encendido(), time.ticks_ms())
+    if accion == "ENCENDER_DISPAROS":
+        actuador_ventilador.encender()
+        print("[VENTILADOR] Encendido ({} disparos del PIR en {} s)".format(
+            config.DISPAROS_VENTILADOR, config.VENTANA_VENTILADOR_S))
+    elif accion == "ENCENDER_PRESENCIA":
+        actuador_ventilador.encender()
+        print("[VENTILADOR] Encendido (presencia continua {} s en la Sala)".format(
+            config.PRESENCIA_VENTILADOR_S))
+    elif accion == "APAGAR":
+        actuador_ventilador.apagar()
+        print("[VENTILADOR] Apagado ({} s sin presencia en la Sala)".format(config.APAGADO_VENTILADOR_S))
+    actuador_ventilador.actualizar()   # un paso del barrido del servo, si toca (no bloquea)
 
     # Habitación 1: HC-SR04
     distancia = sensor_ultrasonico.medir_filtrado_cm()
