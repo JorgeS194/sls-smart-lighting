@@ -25,7 +25,9 @@ MQTT_DISPOSITIVO = "demo-sala-francesco" if ENTORNO == "wokwi" else "casa-01"
 MQTT_PREFIJO_TELEMETRIA = "utp/ds8/1gs133/sls-smart-lighting"
 TELEMETRIA_INTERVALO_MS = 2000
 MQTT_KEEPALIVE = 30
-RED_TIMEOUT_S = 3
+# Espera máxima de cada operación MQTT (conectar, PUBACK). En la placa real, una red
+# móvil (hotspot) tiene picos de varios segundos: con 3 s la conexión se caía (ETIMEDOUT).
+RED_TIMEOUT_S = 3 if ENTORNO == "wokwi" else 10
 RED_REINTENTO_MS = 2000
 RED_REINTENTO_MAX_MS = 60000
 RED_WIFI_TIMEOUT_MS = 15000

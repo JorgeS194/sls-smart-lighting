@@ -405,7 +405,9 @@ Abre `http://127.0.0.1:8018/`: muestra la telemetría de `casa-01` y sus órdene
 - **Tras una orden del dashboard, la zona queda en modo manual**: sus sensores dejan de
   controlarla hasta pulsar **"Volver a automático"**.
 - La red debe dejar salir el puerto 1883 (la WiFi de estudiantes de la UTP lo bloquea;
-  un hotspot del celular sirve).
+  un hotspot del celular sirve). En la placa real cada operación MQTT espera hasta
+  `RED_TIMEOUT_S` = 10 s (3 s en Wokwi): la red móvil tiene picos de varios segundos y
+  con 3 s la conexión se cortaba con `ETIMEDOUT`.
 
 ### Pruebas automáticas
 Se ejecutan **desde la raíz del repo**, no desde `firmware/`: la detección busca
