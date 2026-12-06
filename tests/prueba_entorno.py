@@ -71,6 +71,11 @@ class DeteccionEntorno(unittest.TestCase):
             self.assertEqual(c["MQTT_SERVIDOR"], "broker.emqx.io", con_secrets)
             self.assertEqual(c["MQTT_PREFIJO_TELEMETRIA"], "utp/ds8/1gs133/sls-smart-lighting")
 
+    def test_espera_mqtt_3_s_en_wokwi_y_10_s_en_la_placa_real(self):
+        # Con el hotspot del celular, 3 s cortaban la conexión (ETIMEDOUT) en la placa.
+        self.assertEqual(cargar_config(False)["RED_TIMEOUT_S"], 3)
+        self.assertEqual(cargar_config(True)["RED_TIMEOUT_S"], 10)
+
     def test_no_importa_secrets(self):
         # El Python del PC trae un módulo "secrets": importarlo daría siempre "real".
         self.assertIsNone(re.search(r"^\s*(import secrets|from secrets)", FUENTE_CONFIG, re.M))

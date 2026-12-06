@@ -492,6 +492,46 @@ class PruebaRed(unittest.TestCase):
             else:
                 self.assertEqual(len(ns["red"]._servicio.cola), 16)
 
+    def _ejecutar_hilo(self, muestrear_hasta_ms=0):
+        """Corre ejecutar() sin hilo real: cada sleep_ms avanza el reloj falso y, mientras
+        main.py "sigue vivo" (hasta muestrear_hasta_ms), llama a muestrear()."""
+        def dormir(ms):
+            self.ms += ms
+            if self.ms > 60000:
+                raise AssertionError("el hilo de red no se detuvo")
+            if self.ms <= muestrear_hasta_ms:
+                self.servicio.muestrear(0, 1000, None, False, False, False)
+        self.red.time.sleep_ms = dormir
+        self.red._servicio = self.servicio
+        with contextlib.redirect_stdout(io.StringIO()) as salida:
+            self.servicio.ejecutar()
+        return salida.getvalue()
+
+    def test_vigilancia_sin_muestreos_detiene_la_red(self):
+        salida = self._ejecutar_hilo()
+        self.assertEqual(self.ms, self.config.RED_VIGILANCIA_MS)
+        self.assertTrue(self.broker.clientes[0].sock.cerrado)
+        self.assertIsNone(self.servicio.cliente)
+        self.assertIsNone(self.red._servicio)   # red.iniciar() podrá arrancar otro hilo
+        self.assertIn("[RED] main.py se detuvo: red detenida", salida)
+
+    def test_vigilancia_sigue_mientras_main_muestrea(self):
+        self._ejecutar_hilo(muestrear_hasta_ms=20000)
+        # Último muestreo a los 20 s: se detiene 5 s después, no antes.
+        self.assertEqual(self.ms, 20000 + self.config.RED_VIGILANCIA_MS)
+        self.assertTrue(any(t.endswith(b"/telemetria") for t, _ in self.broker.enviados))
+
+    def test_vigilancia_no_borra_un_servicio_nuevo(self):
+        otro = object()
+        def dormir(ms):
+            self.ms += ms
+            if self.ms > 60000:
+                raise AssertionError("el hilo de red no se detuvo")
+            self.red._servicio = otro   # main.py se volvió a ejecutar e inició otro servicio
+        self.red.time.sleep_ms = dormir
+        self.servicio.ejecutar()
+        self.assertIs(self.red._servicio, otro)
+
 
 if __name__ == "__main__":
     unittest.main()

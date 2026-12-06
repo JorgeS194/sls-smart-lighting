@@ -384,6 +384,13 @@ mpremote connect COM3 fs cp main.py :main.py
 ```
 Cambia `COM3` por el puerto de tu placa (no lo uses si Thonny tiene el puerto abierto).
 
+**Para subir archivos con Thonny** mientras corre `main.py`: pulsa Ctrl+C y espera a que
+la consola muestre `[RED] main.py se detuvo: red detenida` antes de subir. Ctrl+C solo
+detiene el hilo principal; el hilo de red sigue hasta notar que `main.py` dejó de
+muestrear (`RED_VIGILANCIA_MS`, 5 s, más lo que tarde un envío en curso) y mientras tanto
+sus mensajes por la consola traban la subida. Al detenerse cierra la conexión y el broker
+publica el estado `offline`.
+
 ### Probar con el dashboard
 Desde la raíz del repo, en Windows:
 ```
@@ -398,7 +405,9 @@ Abre `http://127.0.0.1:8018/`: muestra la telemetría de `casa-01` y sus órdene
 - **Tras una orden del dashboard, la zona queda en modo manual**: sus sensores dejan de
   controlarla hasta pulsar **"Volver a automático"**.
 - La red debe dejar salir el puerto 1883 (la WiFi de estudiantes de la UTP lo bloquea;
-  un hotspot del celular sirve).
+  un hotspot del celular sirve). En la placa real cada operación MQTT espera hasta
+  `RED_TIMEOUT_S` = 10 s (3 s en Wokwi): la red móvil tiene picos de varios segundos y
+  con 3 s la conexión se cortaba con `ETIMEDOUT`.
 
 ### Pruebas automáticas
 Se ejecutan **desde la raíz del repo**, no desde `firmware/`: la detección busca

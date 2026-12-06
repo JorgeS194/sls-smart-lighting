@@ -30,6 +30,7 @@ class ServicioRed:
         self.espera_reintento = 0
         self.ultimo_envio = time.ticks_ms()
         self.ultima_muestra = self.ultimo_envio
+        self.ultimo_muestreo = self.ultimo_envio   # vigilancia: última llamada de main.py
         self.instantanea = None
         base = "{}/{}".format(config.MQTT_PREFIJO, config.MQTT_DISPOSITIVO)
         self.topico_eventos = (base + "/eventos").encode()
@@ -76,6 +77,7 @@ class ServicioRed:
     def muestrear(self, pir, ldr, distancia, sala, hab1, hab2, modos=None, ordenes=None,
                   ventilador=None):
         ahora = time.ticks_ms()
+        self.ultimo_muestreo = ahora   # main.py sigue vivo (se llama en cada vuelta)
         if ordenes:
             self.confirmadas.update(ordenes)
         if not ordenes and time.ticks_diff(ahora, self.ultima_muestra) < config.TELEMETRIA_INTERVALO_MS:
@@ -197,9 +199,16 @@ class ServicioRed:
         self.ultimo_envio = time.ticks_ms()
 
     def ejecutar(self):
-        while True:
+        # Ctrl+C solo detiene el hilo principal: si main.py deja de muestrear, este hilo
+        # también termina, para no trabar la consola de Thonny ni seguir publicando "online".
+        global _servicio
+        while time.ticks_diff(time.ticks_ms(), self.ultimo_muestreo) < config.RED_VIGILANCIA_MS:
             self.paso()
             time.sleep_ms(100)
+        self._cerrar()   # sin DISCONNECT: el broker publica el "offline" del testamento
+        if _servicio is self:
+            _servicio = None   # al volver a ejecutar main.py, red.iniciar() arranca otro hilo
+        print("[RED] main.py se detuvo: red detenida")
 
 
 def iniciar():
