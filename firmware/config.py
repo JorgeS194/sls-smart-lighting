@@ -1,13 +1,24 @@
 # config.py: todo lo que se puede ajustar vive aquí.
 
+# ENTORNO se detecta solo: "real" si en la placa existe secrets.py (credenciales del
+# WiFi, obligatorio en la placa física) y "wokwi" si no existe (el repo nunca lo
+# incluye: .gitignore). No hace falta editarlo a mano.
 ENTORNO = "wokwi"   # "wokwi" o "real" (red.py carga secrets.py al iniciar)
+import os as _os
+try:
+    # os.stat y no "import secrets": el Python del PC trae un módulo con ese nombre.
+    _os.stat("secrets.py")
+    SECRETS_PY = True
+    ENTORNO = "real"
+except OSError:
+    SECRETS_PY = False
 
 # ==================== COMUNICACIÓN (ETAPA 3) ====================
-HABILITAR_RED = ENTORNO == "wokwi"  # habilita MQTT en la simulación
-HABILITAR_ORDENES_MQTT = ENTORNO == "wokwi"  # demo con datos simulados
+HABILITAR_RED = True           # WiFi/MQTT en Wokwi y en la placa real
+HABILITAR_ORDENES_MQTT = True  # órdenes del dashboard (encender/apagar/auto) en los dos entornos
 WIFI_SSID = "Wokwi-GUEST"
 WIFI_PASS = ""
-MQTT_SERVIDOR = "broker.emqx.io" if ENTORNO == "wokwi" else ""  # broker público de prueba
+MQTT_SERVIDOR = "broker.emqx.io"  # broker público de prueba, sin autenticación (solo demo con LEDs)
 MQTT_PUERTO = 1883
 MQTT_PREFIJO = "utp-sls/jorge-s194"
 MQTT_DISPOSITIVO = "demo-sala-francesco" if ENTORNO == "wokwi" else "casa-01"
