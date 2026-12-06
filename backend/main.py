@@ -22,6 +22,9 @@ DASHBOARD = Path(__file__).resolve().parent.parent / "dashboard"
 DASHBOARD_FILES = {"/": "index.html", **{
     f"/{nombre}": nombre for nombre in ("app.mjs", "model.mjs", "styles.css", "icon.svg")
 }}
+# En Windows guess_type() lee el registro y puede dar text/plain para .mjs; el navegador
+# rechaza un módulo con ese tipo. Estas extensiones no dependen del sistema.
+TIPOS_FIJOS = {".mjs": "text/javascript; charset=utf-8"}
 
 
 class Servicio:
@@ -123,7 +126,8 @@ def crear_handler(servicio, origen):
                     archivo = DASHBOARD / DASHBOARD_FILES[ruta.path]
                     datos = archivo.read_bytes()
                     self.send_response(200)
-                    self.send_header("Content-Type", guess_type(archivo.name)[0])
+                    tipo = TIPOS_FIJOS.get(archivo.suffix) or guess_type(archivo.name)[0]
+                    self.send_header("Content-Type", tipo)
                     self.send_header("Content-Length", str(len(datos)))
                     self.end_headers()
                     self.wfile.write(datos)

@@ -147,6 +147,25 @@ class BackendTests(unittest.TestCase):
             servidor.server_close()
             hilo.join()
 
+    def test_dashboard_mjs_como_javascript_sin_depender_del_sistema(self):
+        # Simula el registro de Windows, que da text/plain para .mjs: el navegador
+        # no ejecutaría el módulo y el dashboard se quedaría en el HTML estático.
+        modulo = crear_handler.__module__
+        with patch(modulo + '.guess_type', return_value=('text/plain', None)):
+            servidor = ThreadingHTTPServer(('127.0.0.1', 0), crear_handler(self.servicio, 'http://localhost:5173'))
+            hilo = threading.Thread(target=servidor.serve_forever, daemon=True)
+            hilo.start()
+            base = 'http://127.0.0.1:' + str(servidor.server_port)
+            try:
+                for ruta in ('/app.mjs', '/model.mjs'):
+                    with urlopen(base + ruta) as r:
+                        self.assertEqual(r.status, 200)
+                        self.assertEqual(r.headers['Content-Type'], 'text/javascript; charset=utf-8', ruta)
+            finally:
+                servidor.shutdown()
+                servidor.server_close()
+                hilo.join()
+
 
 if __name__ == '__main__':
     unittest.main()
