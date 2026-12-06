@@ -33,12 +33,15 @@ def ms(ciclo):
     return 60 + (ciclo - 1) * 100
 
 
-def correr(ordenes=(), pir=None, ciclos=200):
-    """ordenes: (ciclo, zona, accion). Devuelve un objeto con la consola, el historial,
-    los LEDs, el servo y la telemetría que se habría publicado."""
+def correr(ordenes=(), pir=None, ciclos=200, modo="pir", distancia_cm=None):
+    """ordenes: (ciclo, zona, accion); modo: MODO_VENTILADOR de la corrida. Devuelve un
+    objeto con la consola, el historial, los LEDs, el servo y la telemetría que se habría
+    publicado."""
     lista = [(ms(c), {"id": "o{}".format(i), "zona": z, "accion": a})
              for i, (c, z, a) in enumerate(ordenes)]
     prefijo = (
+        "import config\n"
+        "config.MODO_VENTILADOR = {!r}\n"
         "import red, time, json, mensajes\n"
         "_ordenes = {!r}\n"
         "def _tomar_orden():\n"
@@ -53,15 +56,17 @@ def correr(ordenes=(), pir=None, ciclos=200):
         "    _telemetria.append(json.loads(mensajes.telemetria('s', 1, pir, ldr, dist, luces,\n"
         "                                                     modos, _confirmadas, ventilador)))\n"
         "red.muestrear = _muestrear\n"
-    ).format(lista)
+    ).format(modo, lista)
     fuente = prefijo + (FIRMWARE / "main.py").read_text(encoding="utf-8")
-    salida, ns = prueba_main.ejecutar(fuente, "main.py", pir=pir, ciclos=ciclos)
+    salida, ns = prueba_main.ejecutar(fuente, "main.py", pir=pir, ciclos=ciclos,
+                                      distancia_cm=distancia_cm)
     lineas = salida.splitlines()
 
     class R:
         pass
     r = R()
-    r.ventilador = [l for l in lineas if l.startswith("[VENTILADOR]")]
+    r.ventilador = [l for l in lineas if l.startswith("[VENTILADOR]")
+                    and not l.startswith("[VENTILADOR] Modo ")]   # aviso del modo al arrancar
     r.otras = [l for l in lineas if not l.startswith("[VENTILADOR]")]
     r.historial = ns["historial"].eventos()
     r.leds, r.pwm, r.telemetria = ns["_leds"], ns["_pwm"], ns["_telemetria"]
