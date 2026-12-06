@@ -72,8 +72,8 @@ python tests/prueba_ventilador.py
 ## test_firmware_ventilador_ordenes.py
 Órdenes del dashboard al ventilador (zona `VENTILADOR`) con el `main.py` real: una orden
 al ventilador no cambia ninguna luz (mismos LEDs, historial y consola), una orden a una
-luz no cambia el ventilador, en manual el PIR no lo cambia, volver a automático
-reinicia el criterio, telemetría con `"ventilador"` aparte y recepción de órdenes en
+luz no cambia el ventilador, en manual ni el PIR ni el HC-SR04 lo cambian (en los dos
+valores de `MODO_VENTILADOR`), volver a automático reinicia el criterio, telemetría con `"ventilador"` aparte y recepción de órdenes en
 `red.py`. Las pruebas del backend están en `backend/test_ventilador.py`.
 
 ```bash

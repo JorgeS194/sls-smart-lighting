@@ -140,8 +140,10 @@ La consola solo avisa cuando cambia, e indica qué criterio lo encendió:
 
 **Control desde el dashboard:** el ventilador se maneja igual que las luces (Encender,
 Apagar y Automático). La orden llega con `zona = "VENTILADOR"`; en modo manual el
-ventilador queda como lo ordena el dashboard y el criterio del PIR no lo cambia hasta
-volver a "Automático", que reinicia el conteo (`logica.reiniciar_ventilador()`). La
+ventilador queda como lo ordena el dashboard y el criterio automático (`MODO_VENTILADOR`:
+HC-SR04 o PIR) no lo cambia hasta volver a "Automático", que reinicia el conteo
+(`logica.reiniciar_ventilador()`: el apagado cuenta 5 s en modo "ultrasonico" y 30 s en
+modo "pir" desde esa orden). La
 telemetría publica `"ventilador": {"encendido", "modo", "orden_id"}` aparte de las
 luces; el dashboard lo muestra en su tarjeta y en el plano de la Sala. El contrato está
 en `docs/CONTRATO_ETAPA3.md`.
