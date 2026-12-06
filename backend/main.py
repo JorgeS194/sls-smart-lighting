@@ -15,7 +15,7 @@ from .monitor import Monitor
 from .persistencia import Persistencia
 from .procesamiento import procesar
 from .receptor import (SENSORES, objeto_json, validar_comando, validar_disponibilidad,
-                       validar_instantanea, validar_mensaje)
+                       validar_instantanea, validar_mensaje, validar_ventilador)
 
 LOG = logging.getLogger(__name__)
 DASHBOARD = Path(__file__).resolve().parent.parent / "dashboard"
@@ -40,6 +40,7 @@ class Servicio:
         self.dispositivo_comandos = None
         self.modos = {}
         self.ordenes = {}
+        self.ventilador = None   # último estado del ventilador recibido en la telemetría
 
     def recibir(self, payload):
         return self._guardar_lecturas([validar_mensaje(payload)])
@@ -62,6 +63,7 @@ class Servicio:
             if self.dispositivo_comandos is None or dispositivo == self.dispositivo_comandos:
                 self.modos = mensaje.get("modos", {}).copy()
                 self.ordenes = mensaje.get("ordenes", {}).copy()
+                self.ventilador = validar_ventilador(mensaje.get("ventilador"))
             self.monitor.telemetria(dispositivo, mensaje["sesion"], mensaje["intervalo_ms"])
             return resultado
 
@@ -142,6 +144,7 @@ def crear_handler(servicio, origen):
                         for zona, estado_zona in datos["zonas"].items():
                             estado_zona["modo"] = servicio.modos.get(zona, "auto")
                             estado_zona["orden_id"] = servicio.ordenes.get(zona)
+                        datos["ventilador"] = deepcopy(servicio.ventilador)
                     elif ruta.path == "/api/historial":
                         parametros = parse_qs(ruta.query)
                         limite = int(parametros.get("limite", ["100"])[0])

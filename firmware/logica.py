@@ -150,3 +150,13 @@ def decidir_ventilador_distancia(estado, distancia, encendido, ahora):
         estado["lejos_desde"] = None
         return "APAGAR_DISTANCIA"
     return None
+
+
+def reiniciar_ventilador(estado, ahora):
+    """Al volver a modo automático: olvida los disparos y la presencia de antes, para
+    que el criterio empiece de cero (el apagado cuenta 30 s desde este momento en modo
+    "pir" y 5 s en modo "ultrasonico")."""
+    del estado["disparos"][:]
+    estado["ultima_presencia"] = ahora
+    estado["desde_presencia"] = None
+    estado["lejos_desde"] = None

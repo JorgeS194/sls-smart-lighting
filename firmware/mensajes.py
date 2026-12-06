@@ -15,18 +15,28 @@ def evento(zona, nombre, valor, luz, secuencia, sesion, tiempo_ms):
     }).encode("utf-8")
 
 
-def telemetria(sesion, secuencia, pir, ldr, distancia, luces, modos=None, ordenes=None):
+def telemetria(sesion, secuencia, pir, ldr, distancia, luces, modos=None, ordenes=None,
+               ventilador=None):
+    """ventilador: {"encendido": bool, "modo": "auto"|"manual"} o None (no se publica).
+    Su orden confirmada va en ventilador["orden_id"], NO en "ordenes", que sigue
+    siendo solo de las tres luces (un receptor viejo rechaza zonas desconocidas ahí)."""
     if distancia is not None and not 2 <= distancia <= 400:
         distancia = None
-    return json.dumps({
+    ordenes = dict(ordenes or {})
+    orden_ventilador = ordenes.pop("VENTILADOR", None)
+    dato = {
         "version": 2, "dispositivo": config.MQTT_DISPOSITIVO,
         "sesion": sesion, "secuencia": secuencia,
         "intervalo_ms": config.TELEMETRIA_INTERVALO_MS,
         "lecturas": {"pir": int(pir), "ldr_adc": ldr, "distancia_cm": distancia},
         "luces": luces,
         "modos": modos or {zona: "auto" for zona in luces},
-        "ordenes": ordenes or {},
-    }).encode("utf-8")
+        "ordenes": ordenes,
+    }
+    if ventilador is not None:
+        dato["ventilador"] = {"encendido": bool(ventilador["encendido"]),
+                              "modo": ventilador["modo"], "orden_id": orden_ventilador}
+    return json.dumps(dato).encode("utf-8")
 
 
 def estado(sesion, disponibilidad):
