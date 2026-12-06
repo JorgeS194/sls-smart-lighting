@@ -133,6 +133,36 @@ class ManualYAutomatico(unittest.TestCase):
         self.assertEqual(r.pwm[-1], (ms(50) + 30000, REPOSO))   # 30 s desde la orden "auto"
 
 
+class ManualYAutomaticoUltrasonico(unittest.TestCase):
+    """Modo "ultrasonico" (el de config.py): las órdenes mandan igual que con el PIR."""
+
+    def test_encendido_a_mano_sigue_lejos_y_al_volver_a_auto_se_apaga_5_s_despues(self):
+        r = correr(ordenes=[(20, "VENTILADOR", "encender"), (50, "VENTILADOR", "auto")],
+                   modo="ultrasonico", distancia_cm=lambda c: 50.0)
+        self.assertEqual(r.ventilador, [
+            "[VENTILADOR] Orden MQTT aplicada: encender", "[VENTILADOR] Encendido (orden manual)",
+            "[VENTILADOR] Orden MQTT aplicada: auto", "[VENTILADOR] Apagado (sin objeto cercano por 5 s)"])
+        self.assertEqual(r.pwm[-1], (ms(50) + 5000, REPOSO))    # 5 s desde la orden "auto"
+
+    def test_apagado_a_mano_no_se_enciende_aunque_haya_objeto_cerca(self):
+        r = correr(ordenes=[(30, "VENTILADOR", "apagar")], ciclos=300,
+                   modo="ultrasonico", distancia_cm=lambda c: 5.0)
+        tras_orden = r.ventilador[r.ventilador.index("[VENTILADOR] Apagado (orden manual)") + 1:]
+        self.assertEqual(tras_orden, [])
+        self.assertEqual(r.telemetria[-1]["ventilador"],
+                         {"encendido": False, "modo": "manual", "orden_id": "o0"})
+
+    def test_volver_a_auto_reinicia_la_cuenta_sin_objeto_cercano(self):
+        # Objeto cerca entre los ciclos 20 y 39 (se enciende solo); se aleja y, ya con la
+        # cuenta de apagado empezada, pasa a manual. Al volver a auto en el ciclo 200 no
+        # debe apagarse de golpe por la cuenta vieja: espera 5 s desde la orden "auto".
+        r = correr(ordenes=[(45, "VENTILADOR", "encender"), (200, "VENTILADOR", "auto")],
+                   ciclos=300, modo="ultrasonico",
+                   distancia_cm=lambda c: 5.0 if 20 <= c < 40 else 50.0)
+        self.assertEqual(r.ventilador[-1], "[VENTILADOR] Apagado (sin objeto cercano por 5 s)")
+        self.assertEqual(r.pwm[-1], (ms(200) + 5000, REPOSO))
+
+
 class Telemetria(unittest.TestCase):
     def test_ventilador_va_aparte_y_ordenes_solo_tiene_luces(self):
         r = correr(ordenes=[(30, "VENTILADOR", "encender"), (40, "SALA", "encender")], ciclos=80)
