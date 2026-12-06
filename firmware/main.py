@@ -35,6 +35,14 @@ print(" CASA INTELIGENTE - ESP32")
 print("=================================")
 print("Sistema iniciado correctamente")
 print("Lectura inicial del LDR: {} (UMBRAL_LUZ = {})\n".format(sensor_ldr.leer(), config.UMBRAL_LUZ))
+if config.MODO_VENTILADOR == "ultrasonico":
+    print("[VENTILADOR] Modo ultrasonico: objeto a <= {} cm en la Habitacion 1".format(
+        config.DISTANCIA_VENTILADOR_US_CM))
+elif config.MODO_VENTILADOR == "pir":
+    print("[VENTILADOR] Modo pir: disparos o presencia continua en la Sala")
+else:
+    print("[VENTILADOR] MODO_VENTILADOR desconocido ({!r}): ventilador desactivado".format(
+        config.MODO_VENTILADOR))
 
 ultimo_debug = time.ticks_ms()
 inicio_pir = time.ticks_ms()   # el PIR real necesita calentarse: sus disparos iniciales se ignoran
@@ -106,29 +114,43 @@ while True:
     irq_cuenta = hubo_irq and config.PIR_CONFIRMAR_MS == 0
     controlador.procesar_presencia(zonas.sala, irq_cuenta or pir)
 
-    # Sala: ventilador. Se enciende con DISPAROS_VENTILADOR disparos confirmados del PIR
-    # en VENTANA_VENTILADOR_S o con PRESENCIA_VENTILADOR_S de presencia continua, y se
+    # Sala: ventilador en modo "pir". Se enciende con DISPAROS_VENTILADOR disparos confirmados
+    # del PIR en VENTANA_VENTILADOR_S o con PRESENCIA_VENTILADOR_S de presencia continua, y se
     # apaga tras APAGADO_VENTILADOR_S sin presencia.
-    accion = logica.decidir_ventilador(zonas.ventilador, disparo_pir, zonas.sala["presencia"],
-                                       actuador_ventilador.esta_encendido(), time.ticks_ms())
-    if accion == "ENCENDER_DISPAROS":
-        actuador_ventilador.encender()
-        print("[VENTILADOR] Encendido ({} disparos del PIR en {} s)".format(
-            config.DISPAROS_VENTILADOR, config.VENTANA_VENTILADOR_S))
-    elif accion == "ENCENDER_PRESENCIA":
-        actuador_ventilador.encender()
-        print("[VENTILADOR] Encendido (presencia continua {} s en la Sala)".format(
-            config.PRESENCIA_VENTILADOR_S))
-    elif accion == "APAGAR":
-        actuador_ventilador.apagar()
-        print("[VENTILADOR] Apagado ({} s sin presencia en la Sala)".format(config.APAGADO_VENTILADOR_S))
-    actuador_ventilador.actualizar()   # un paso del barrido del servo, si toca (no bloquea)
+    if config.MODO_VENTILADOR == "pir":
+        accion = logica.decidir_ventilador(zonas.ventilador, disparo_pir, zonas.sala["presencia"],
+                                           actuador_ventilador.esta_encendido(), time.ticks_ms())
+        if accion == "ENCENDER_DISPAROS":
+            actuador_ventilador.encender()
+            print("[VENTILADOR] Encendido ({} disparos del PIR en {} s)".format(
+                config.DISPAROS_VENTILADOR, config.VENTANA_VENTILADOR_S))
+        elif accion == "ENCENDER_PRESENCIA":
+            actuador_ventilador.encender()
+            print("[VENTILADOR] Encendido (presencia continua {} s en la Sala)".format(
+                config.PRESENCIA_VENTILADOR_S))
+        elif accion == "APAGAR":
+            actuador_ventilador.apagar()
+            print("[VENTILADOR] Apagado ({} s sin presencia en la Sala)".format(config.APAGADO_VENTILADOR_S))
 
     # Habitación 1: HC-SR04
     distancia = sensor_ultrasonico.medir_filtrado_cm()
     hay_alguien = confirmacion_hab1.actualizar(logica.hay_presencia_distancia(distancia))
     dato_hab1 = int(distancia) if hay_alguien and distancia is not None else ""
     controlador.procesar_presencia(zonas.hab1, hay_alguien, dato_hab1)
+
+    # Ventilador en modo "ultrasonico": usa la misma distancia filtrada que el LED verde,
+    # con su propio umbral (DISTANCIA_VENTILADOR_US_CM) y su propio apagado (APAGADO_VENTILADOR_US_S).
+    if config.MODO_VENTILADOR == "ultrasonico":
+        accion = logica.decidir_ventilador_distancia(zonas.ventilador, distancia,
+                                                     actuador_ventilador.esta_encendido(), time.ticks_ms())
+        if accion == "ENCENDER_DISTANCIA":
+            actuador_ventilador.encender()
+            print("[VENTILADOR] Encendido (objeto a {:.1f} cm <= {} cm)".format(
+                distancia, config.DISTANCIA_VENTILADOR_US_CM))
+        elif accion == "APAGAR_DISTANCIA":
+            actuador_ventilador.apagar()
+            print("[VENTILADOR] Apagado (sin objeto cercano por {} s)".format(config.APAGADO_VENTILADOR_US_S))
+    actuador_ventilador.actualizar()   # un paso del barrido del servo, si toca (no bloquea)
 
     # Habitación 2: LDR
     valor_ldr = sensor_ldr.leer()   # promedio de 8 lecturas: es lo que se publica (ldr_adc)

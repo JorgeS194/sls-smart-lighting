@@ -57,6 +57,49 @@ cambia es el hardware, según `ENTORNO`:
 | Encendido | El servo barre entre dos ángulos (un paso por llamada a `actualizar()`, con `ticks_ms`, sin `sleep`) | El motor gira |
 | Apagado | Servo en el ángulo de reposo | Pin en el nivel inactivo (también al arrancar) |
 
+### Modo del ventilador: `MODO_VENTILADOR`
+
+En `config.py`, `MODO_VENTILADOR` elige qué sensor decide el ventilador, sin tocar código:
+
+| Valor | Sensor | Enciende | Apaga |
+|---|---|---|---|
+| `"ultrasonico"` (**por defecto**) | HC-SR04 de la Habitación 1 | Objeto a `<= DISTANCIA_VENTILADOR_US_CM` (10 cm) | Tras `APAGADO_VENTILADOR_US_S` (5 s) **seguidos** sin objeto tan cerca |
+| `"pir"` | PIR de la Sala | 5 disparos en 60 s o 30 s de presencia continua | Tras `APAGADO_VENTILADOR_S` (30 s) sin presencia |
+
+Para cambiarlo basta con editar la línea y volver a subir `config.py` a la placa:
+```python
+MODO_VENTILADOR = "pir"          # o "ultrasonico"
+```
+Al arrancar, la consola dice qué modo está activo, por ejemplo
+`[VENTILADOR] Modo ultrasonico: objeto a <= 10 cm en la Habitacion 1`. Con un valor
+desconocido avisa `MODO_VENTILADOR desconocido (...)` y el ventilador queda apagado
+(las luces siguen funcionando).
+
+### Modo "ultrasonico" (por defecto)
+
+Criterio en `logica.decidir_ventilador_distancia()`, llamado en cada vuelta de `main.py`
+justo después de medir la Habitación 1. Usa la **misma distancia filtrada** (mediana de
+`US_VENTANA` lecturas) que el LED verde, pero con un umbral propio, mucho más cercano:
+
+- El **LED verde** no cambia: se enciende con `< DISTANCIA_PRESENCIA` (100 cm).
+- El **ventilador** se enciende solo si la distancia es `<= DISTANCIA_VENTILADOR_US_CM` (10 cm).
+- Se **apaga** cuando la distancia pasa de ese umbral (o no hay eco) durante
+  `APAGADO_VENTILADOR_US_S` (5 s) **seguidos**. Si el objeto vuelve a acercarse antes, la
+  cuenta empieza de cero.
+- Como el filtro descarta las lecturas de menos de `US_MIN_CM` (2 cm), un objeto pegado al
+  sensor cuenta como "sin objeto cercano": el rango útil es de 2 a 10 cm.
+
+Mensajes de consola (solo cuando cambia):
+`[VENTILADOR] Encendido (objeto a 8.0 cm <= 10 cm)` y
+`[VENTILADOR] Apagado (sin objeto cercano por 5 s)`.
+
+| Constante (`config.py`) | Valor | Qué hace |
+|---|---|---|
+| `DISTANCIA_VENTILADOR_US_CM` | 10 | Distancia máxima (cm, inclusive) que enciende el ventilador |
+| `APAGADO_VENTILADOR_US_S` | 5 | Segundos seguidos sin objeto tan cerca para apagarlo |
+
+### Modo "pir"
+
 **Criterio de activación** (`logica.decidir_ventilador()`, llamado en cada vuelta de `main.py`).
 Se **enciende** si se cumple cualquiera de los dos:
 - **a) Disparos:** `DISPAROS_VENTILADOR` (5) disparos **confirmados** del PIR dentro de
@@ -84,10 +127,13 @@ La consola solo avisa cuando cambia, e indica qué criterio lo encendió:
 | `MOTOR_ACTIVO_EN_ALTO` | True | Real: `True` si el motor gira con el pin en 1 (NPN del lado de tierra) |
 | `VENTILADOR_ANGULO_REPOSO` / `_A` / `_B` | 0 / 30 / 150 | Wokwi: ángulos de reposo y del barrido |
 | `VENTILADOR_PASO_MS` | 400 | Wokwi: ms entre pasos del barrido |
-| `DISPAROS_VENTILADOR` | 5 | Disparos confirmados que lo encienden |
-| `VENTANA_VENTILADOR_S` | 60 | Ventana en la que se cuentan esos disparos |
-| `PRESENCIA_VENTILADOR_S` | 30 | Segundos seguidos con el PIR en alto que también lo encienden |
-| `APAGADO_VENTILADOR_S` | 30 | Segundos sin presencia para apagarlo |
+| `MODO_VENTILADOR` | `"ultrasonico"` | Qué sensor decide: `"ultrasonico"` o `"pir"` (ver arriba) |
+| `DISPAROS_VENTILADOR` | 5 | Modo `"pir"`: disparos confirmados que lo encienden |
+| `VENTANA_VENTILADOR_S` | 60 | Modo `"pir"`: ventana en la que se cuentan esos disparos |
+| `PRESENCIA_VENTILADOR_S` | 30 | Modo `"pir"`: segundos seguidos con el PIR en alto que también lo encienden |
+| `APAGADO_VENTILADOR_S` | 30 | Modo `"pir"`: segundos sin presencia para apagarlo |
+| `DISTANCIA_VENTILADOR_US_CM` | 10 | Modo `"ultrasonico"`: distancia (cm) que lo enciende |
+| `APAGADO_VENTILADOR_US_S` | 5 | Modo `"ultrasonico"`: segundos seguidos sin objeto cercano para apagarlo |
 
 > **Wokwi:** hay que agregar `actuador_ventilador.py` al proyecto (como `filtros.py`).
 > El servo ya está en `wokwi/diagram.json` (PWM → GPIO25).
@@ -132,11 +178,15 @@ lado de tierra. Nunca conectar el motor directo al pin del ESP32.
 
 ### Prueba física del ventilador
 1. Con el ESP32 desconectado, armar el circuito y revisar el diodo y la polaridad del condensador.
-2. En `config.py`: `ENTORNO = "real"`. Para probar más rápido se puede bajar
-   `DISPAROS_VENTILADOR` y `APAGADO_VENTILADOR_S` (por ejemplo, 2 y 10).
-3. Mover la mano frente al PIR (después de su calentamiento): en la consola deben aparecer los
-   disparos y, al completar los necesarios, `[VENTILADOR] Encendido`; el motor gira.
-4. Alejarse: tras `APAGADO_VENTILADOR_S` sin presencia aparece `[VENTILADOR] Apagado` y el motor se detiene.
+2. En `config.py`: `ENTORNO = "real"`.
+3. **Modo `"ultrasonico"` (por defecto):** acercar la mano a menos de 10 cm del HC-SR04:
+   aparece `[VENTILADOR] Encendido (objeto a X cm <= 10 cm)` y el motor gira. Entre 10 y
+   100 cm solo se enciende el LED verde. Retirar la mano: a los 5 s aparece
+   `[VENTILADOR] Apagado (sin objeto cercano por 5 s)` y el motor se detiene.
+4. **Modo `"pir"`:** con `MODO_VENTILADOR = "pir"` (para probar más rápido se puede bajar
+   `DISPAROS_VENTILADOR` y `APAGADO_VENTILADOR_S`, por ejemplo a 2 y 10), mover la mano frente
+   al PIR (después de su calentamiento): al completar los disparos aparece
+   `[VENTILADOR] Encendido`; tras `APAGADO_VENTILADOR_S` sin presencia, `[VENTILADOR] Apagado`.
 5. **Si el ESP32 se reinicia al arrancar el motor** (caída de voltaje por el pico de corriente):
    poner o agrandar el condensador cerca del motor; si sigue, alimentar el motor desde una
    fuente aparte de 5 V **con GND común**.
