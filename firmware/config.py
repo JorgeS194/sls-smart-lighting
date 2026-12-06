@@ -31,6 +31,7 @@ RED_REINTENTO_MAX_MS = 60000
 RED_WIFI_TIMEOUT_MS = 15000
 RED_LATIDO_MS = 10000
 RED_MAX_PENDIENTES = 50
+RED_VIGILANCIA_MS = 5000   # si main.py no muestrea en este tiempo (Ctrl+C, error), la red se detiene
 
 # ==================== CONFIGURACIÓN (puedes modificarla) ====================
 TIEMPO_APAGADO = 5          # segundos que la luz sigue encendida tras perder la presencia (Sala y Habitación 1)
