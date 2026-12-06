@@ -34,6 +34,9 @@ print("=================================")
 print(" CASA INTELIGENTE - ESP32")
 print("=================================")
 print("Sistema iniciado correctamente")
+print("[CONFIG] Entorno: {} ({}), dispositivo {}".format(
+    config.ENTORNO, "secrets.py encontrado" if config.SECRETS_PY else "sin secrets.py",
+    config.MQTT_DISPOSITIVO))
 print("Lectura inicial del LDR: {} (UMBRAL_LUZ = {})\n".format(sensor_ldr.leer(), config.UMBRAL_LUZ))
 if config.MODO_VENTILADOR == "ultrasonico":
     print("[VENTILADOR] Modo ultrasonico: objeto a <= {} cm en la Habitacion 1".format(

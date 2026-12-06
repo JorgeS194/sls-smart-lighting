@@ -9,7 +9,7 @@ Código MicroPython del ESP32. **Esta carpeta es plana a propósito**: Wokwi web
 | Archivo | Contenido |
 |---|---|
 | `main.py` | Solo el ciclo principal (orquesta) |
-| `config.py` | `ENTORNO` ("wokwi" / "real"), pines, umbrales, tiempos, tópicos MQTT |
+| `config.py` | `ENTORNO` (se detecta solo: "real" si existe `secrets.py`, "wokwi" si no), pines, umbrales, tiempos, tópicos MQTT |
 | `secrets_example.py` | Plantilla de credenciales. El `secrets.py` real **no se sube** |
 | `logica.py` | Clasificación, histéresis y decisiones que actualizan el estado (sin `machine`) |
 | `filtros.py` | Filtros puros de lecturas: mediana del HC-SR04, confirmación de N vueltas, de nivel (PIR) y de tiempo (LDR) (sin `machine`) |
@@ -178,7 +178,8 @@ lado de tierra. Nunca conectar el motor directo al pin del ESP32.
 
 ### Prueba física del ventilador
 1. Con el ESP32 desconectado, armar el circuito y revisar el diodo y la polaridad del condensador.
-2. En `config.py`: `ENTORNO = "real"`.
+2. Subir `secrets.py` a la placa: con él, `config.py` detecta `ENTORNO = "real"` solo
+   (ver "Placa real").
 3. **Modo `"ultrasonico"` (por defecto):** acercar la mano a menos de 10 cm del HC-SR04:
    aparece `[VENTILADOR] Encendido (objeto a X cm <= 10 cm)` y el motor gira. Entre 10 y
    100 cm solo se enciende el LED verde. Retirar la mano: a los 5 s aparece
@@ -271,17 +272,18 @@ serial los valores **crudos**:
 
 ## WiFi, MQTT y JSON (Etapa 3)
 
-Estado inicial seguro: `HABILITAR_RED = False` y `MQTT_SERVIDOR = ""` en
-`config.py`. Así se ejecuta únicamente el control local, igual que antes.
-No se publica nada hasta elegir un destino, configurarlo y habilitar la red.
+La red y las órdenes del dashboard están activas en los dos entornos
+(`HABILITAR_RED = True`, `HABILITAR_ORDENES_MQTT = True`, `MQTT_SERVIDOR = "broker.emqx.io"`).
+Si la red falla, el control local de las luces sigue funcionando.
+Para la placa física, ver "Placa real" al final.
 
 1. Copia todos los `.py` de esta carpeta al mismo nivel en Wokwi.
 2. Comprueba primero PIR, HC-SR04, LDR y apagado temporizado con la red desactivada.
 3. Para una prueba de comunicación, configura el broker elegido y su puerto en
    `config.py`; usa un `MQTT_PREFIJO` propio y un `MQTT_DISPOSITIVO` distinto por placa.
 4. Wokwi usa `WIFI_SSID = "Wokwi-GUEST"` y contraseña vacía. Para la placa real,
-   copia `secrets_example.py` como `secrets.py`, completa las credenciales allí
-   y cambia `ENTORNO = "real"`. No subas ese archivo.
+   copia `secrets_example.py` como `secrets.py` y completa las credenciales allí;
+   con ese archivo en la placa, `ENTORNO` pasa solo a `"real"`. No lo subas a GitHub.
 5. Hace falta `umqtt.simple`. Wokwi ofrece esta biblioteca; si la imagen no la
    incluye, instala el paquete oficial en la placa con `mip.install("umqtt.simple")`
    después de conectarla a WiFi. No se instala con `pip` del PC.
@@ -291,7 +293,7 @@ No se publica nada hasta elegir un destino, configurarlo y habilitar la red.
    mosquitto_sub -h BROKER_ELEGIDO -p 1883 -t "utp-sls/jorge-s194/casa-01/#" -v -q 1
    ```
 
-7. Activa `HABILITAR_RED = True` y reinicia. Debes ver `[RED] Conectando WiFi`
+7. Reinicia. Debes ver `[RED] Conectando WiFi`
    y después `[RED] MQTT conectado: .../eventos`. Activa cada sensor y comprueba
    los mensajes del suscriptor. Guarda consola y mensajes como evidencia.
 
@@ -342,8 +344,66 @@ Referencias: [WiFi de Wokwi](https://docs.wokwi.com/guides/esp32-wifi),
 [umqtt.simple oficial](https://github.com/micropython/micropython-lib/tree/master/micropython/umqtt.simple),
 [`_thread` de MicroPython](https://docs.micropython.org/en/latest/library/_thread.html).
 
-## Subir a la placa física (ejemplo)
+## Placa real
+
+### Detección del entorno
+`config.py` decide `ENTORNO` al arrancar, sin editarlo a mano:
+
+| En la placa | `ENTORNO` | Dispositivo MQTT | Qué cambia |
+|---|---|---|---|
+| Hay `secrets.py` | `"real"` | `casa-01` | WiFi con las credenciales de `secrets.py`, motor DC del ventilador, filtros del PIR real (30 s de calentamiento) |
+| No hay `secrets.py` | `"wokwi"` | `demo-sala-francesco` | WiFi `Wokwi-GUEST`, servo del ventilador, sin calentamiento del PIR |
+
+Al arrancar, la consola lo confirma, por ejemplo:
+`[CONFIG] Entorno: real (secrets.py encontrado), dispositivo casa-01`.
+Si en la placa física aparece `wokwi`, falta `secrets.py` (o tiene otro nombre).
+
+`secrets.py` se busca con `os.stat` y no con `import secrets`, porque el Python del PC
+trae un módulo `secrets` propio y las pruebas detectarían siempre "real".
+
+### Archivos que hay que subir
+Todos en la raíz de la placa (sin carpetas), con Thonny o `mpremote`:
+`main.py`, `config.py`, `red.py`, `mensajes.py`, `logica.py`, `filtros.py`, `zonas.py`,
+`controlador.py`, `historial.py`, `actuador_leds.py`, `actuador_ventilador.py`,
+`sensor_pir.py`, `sensor_ultrasonico.py`, `sensor_ldr.py` y **`secrets.py`**.
+
+**`secrets.py` es obligatorio** en la placa física: tiene el nombre y la clave del WiFi
+(2,4 GHz) y hace que se detecte el entorno real. Se crea copiando `secrets_example.py`;
+git lo ignora y **nunca se sube a GitHub**. La placa también necesita `umqtt.simple`
+(ver el paso 5 de "WiFi, MQTT y JSON").
+
 ```bash
 mpremote connect COM3 fs cp main.py :main.py
 ```
-Cambia `COM3` por el puerto de tu placa.
+Cambia `COM3` por el puerto de tu placa (no lo uses si Thonny tiene el puerto abierto).
+
+### Probar con el dashboard
+Desde la raíz del repo, en Windows:
+```
+.\probar-dashboard.cmd placa
+```
+Abre `http://127.0.0.1:8018/`: muestra la telemetría de `casa-01` y sus órdenes
+(encender, apagar, volver a automático) llegan a la placa por
+`utp/ds8/1gs133/sls-smart-lighting/casa-01/comandos`.
+
+- **Solo una placa física con `casa-01` encendida a la vez.** Si hay dos, las dos
+  reciben las mismas órdenes y el dashboard mezcla su telemetría.
+- **Tras una orden del dashboard, la zona queda en modo manual**: sus sensores dejan de
+  controlarla hasta pulsar **"Volver a automático"**.
+- La red debe dejar salir el puerto 1883 (la WiFi de estudiantes de la UTP lo bloquea;
+  un hotspot del celular sirve).
+
+### Pruebas automáticas
+Se ejecutan **desde la raíz del repo**, no desde `firmware/`: la detección busca
+`secrets.py` en la carpeta actual, y si en `firmware/` hay un `secrets.py` local las
+pruebas se ejecutarían como "real". Por ejemplo:
+```
+python tests/prueba_entorno.py
+```
+
+### Seguridad
+`broker.emqx.io` es un broker **público y sin autenticación**: cualquiera que conozca
+el tópico puede leer la telemetría y enviar órdenes. La placa solo acepta encender,
+apagar o volver a automático en las tres zonas (mensajes de hasta 256 bytes), así que
+**es aceptable solo para esta demostración con LEDs**. Para controlar algo real haría
+falta un broker privado con usuario, clave y TLS.
